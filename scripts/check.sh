@@ -40,6 +40,7 @@ required=(
   skills/reviewing-prs/compliance.md
   skills/reviewing-prs/product-ethics.md
   templates/rubric/product-ethics.md
+  scripts/cost-report.py
 )
 for f in "${required[@]}"; do
   [ -f "$f" ] || { echo "FAIL: missing required file $f"; fail=1; }
@@ -186,6 +187,38 @@ if [ -f scripts/merge-gate-hook.sh ]; then
 else
   echo "FAIL: scripts/merge-gate-hook.sh missing (section 6)"; fail=1
 fi
+
+# 7. cost-report.py: compiles + smoke on a synthetic transcript (spec D36)
+cr=scripts/cost-report.py
+if [ -f "$cr" ]; then
+  python3 -m py_compile "$cr" || { echo "FAIL: cost-report.py does not compile"; fail=1; }
+  fx=$(mktemp -d); proj="$fx/projects/-fake-repo"; mkdir -p "$proj/s1/subagents"
+  u='{"input_tokens":1000,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":0}'
+  asst() { printf '{"type":"assistant","timestamp":"%s","message":{"id":"%s","usage":%s,"content":[]}}\n' "$1" "$2" "$u"; }
+  { printf '%s\n' '{"type":"user","timestamp":"2026-01-01T00:00:00Z","message":{"role":"user","content":"<command-name>/pm-loop</command-name>"}}'
+    asst 2026-01-01T01:00:00Z m1; asst 2026-01-01T01:00:01Z m1; } > "$proj/s1.jsonl"   # same id twice → 1 call
+  mkagent() { printf '{"agentType":"%s","description":"%s"}\n' "$2" "$3" > "$proj/s1/subagents/agent-$1.meta.json"
+              asst 2026-01-01T00:30:00Z "x$1" > "$proj/s1/subagents/agent-$1.jsonl"; }
+  mkagent a pm-loop:pr-reviewer 'rereview #64 r2 security'
+  mkagent b pm-loop:implementer 'implement #59'
+  mkagent c pm-loop:pr-reviewer 'Code review PR 9'
+  out=$(python3 "$cr" --projects-dir "$fx/projects" --project /fake/repo 2>&1); rc=$?
+  [ "$rc" -eq 0 ] || { echo "FAIL: cost-report exited $rc on the fixture"; fail=1; }
+  echo "$out" | grep -qF 's1.jsonl' || { echo "FAIL: cost-report did not auto-discover the session"; fail=1; }
+  echo "$out" | grep -qE 'PM calls 1 ' || { echo "FAIL: cost-report did not de-duplicate message ids"; fail=1; }
+  echo "$out" | grep -qE '^rereview +security +1 ' || { echo "FAIL: cost-report missed the rereview row"; fail=1; }
+  echo "$out" | grep -qE '^#64 +r2:1' || { echo "FAIL: cost-report missed the per-item round count"; fail=1; }
+  echo "$out" | grep -qE '^other ' || { echo "FAIL: cost-report did not bucket a free-form description as other"; fail=1; }
+  mkdir -p "$fx/projects/-pm-only"; cp "$proj/s1.jsonl" "$fx/projects/-pm-only/s2.jsonl"
+  out=$(python3 "$cr" "$fx/projects/-pm-only/s2.jsonl" 2>&1); rc=$?
+  { [ "$rc" -eq 0 ] && echo "$out" | grep -qF 'subagents 0'; } || { echo "FAIL: cost-report broke on a PM-only session"; fail=1; }
+  python3 "$cr" "$fx/nope.jsonl" >/dev/null 2>&1; [ $? -eq 2 ] || { echo "FAIL: cost-report did not exit 2 on a missing session"; fail=1; }
+  rm -rf "$fx"
+else
+  echo "FAIL: scripts/cost-report.py missing (section 7)"; fail=1
+fi
+grep -qF 'Dispatch descriptions' commands/pm-loop.md || { echo "FAIL: pm-loop.md missing Dispatch descriptions rule"; fail=1; }
+grep -qF '## Measuring a run' README.md || { echo "FAIL: README missing Measuring a run"; fail=1; }
 
 [ "$fail" -eq 0 ] && echo "OK: all checks passed"
 exit "$fail"

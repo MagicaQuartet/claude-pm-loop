@@ -122,6 +122,26 @@ defaults, clear opt-ins, genuine social proof) is not a dark pattern and is not
 blocked. Projects **extend, never override** the doctrine with domain-specific
 examples and bright lines in `.claude/pm/rubric/product-ethics.md`.
 
+## Measuring a run
+
+`scripts/cost-report.py` shows where a `/pm-loop` run spent its tokens: the
+PM's share, each stage × org (implement, review, rereview, address, …) with
+its dispatch count, cost share, and average context per call, and how many
+review dispatches each PR took per round. Run it from the consumer repo with
+the plugin's copy of the script:
+
+```
+python3 <plugin-dir>/scripts/cost-report.py              # this repo's latest /pm-loop run
+python3 <plugin-dir>/scripts/cost-report.py <session-id> # a specific session
+```
+
+Units are input-token equivalents under relative price weights (cache read
+0.1×, cache write 1.25×, output 5×), not dollars. The script reads only the
+local transcripts under `~/.claude/projects/`; their format is Claude
+Code-internal, so the report is best-effort and skips records it doesn't
+recognize. Attribution relies on the PM's dispatch-description convention
+(`commands/pm-loop.md`, Plan docs).
+
 ## How updates work
 
 The plugin's version is pinned in `.claude-plugin/plugin.json`; nothing
