@@ -154,6 +154,12 @@ if grep -rnF 'Suggested fix prompt' commands agents skills; then echo "FAIL: fix
 grep -qF '**Verdict:** clean | changes-requested' skills/reviewing-prs/SKILL.md || { echo "FAIL: SKILL.md missing the comment shape"; fail=1; }
 grep -qF '120 words' skills/reviewing-prs/SKILL.md || { echo "FAIL: SKILL.md missing the per-finding bound"; fail=1; }
 
+# 5m. D32: one designated runner per round 1
+for f in skills/reviewing-prs/SKILL.md agents/pr-reviewer.md agents/security-reviewer.md agents/compliance-reviewer.md commands/pm-loop.md; do
+  grep -qi 'designated runner' "$f" || { echo "FAIL: $f missing the designated-runner rule"; fail=1; }
+done
+if grep -qi 'throwaway worktree' skills/reviewing-prs/SKILL.md; then echo "FAIL: SKILL.md still invites throwaway worktrees"; fail=1; fi
+
 # 6. Merge-gate hook: syntax, executability, manifest wiring, smoke tests (spec §4, §11.2)
 if [ -f scripts/merge-gate-hook.sh ]; then
   bash -n scripts/merge-gate-hook.sh || { echo "FAIL: merge-gate-hook.sh does not parse"; fail=1; }

@@ -94,7 +94,13 @@ Post findings as one PR comment in English, closing with the `🤖 Written with 
 
 ## Reading the diff at the right ref
 
-**A review subagent's on-disk working tree may be checked out on the base branch, NOT the PR branch** — a naive `Read` of a changed file then shows pre-PR content, and you can conclude a change is missing when it's actually on the PR head. Before drawing conclusions, read changed files at the PR ref: `git show origin/<branch>:<path>` (or `git diff origin/<base>...origin/<branch>`), or check out a throwaway worktree at the PR head. Confirm with `gh pr view <n> --json headRefOid` and compare it to your `HEAD`.
+**A review subagent's on-disk working tree may be checked out on the base branch, NOT the PR branch** — a naive `Read` of a changed file then shows pre-PR content, and you can conclude a change is missing when it's actually on the PR head. Before drawing conclusions, read changed files at the PR ref: `git show origin/<branch>:<path>` (or `git diff origin/<base>...origin/<branch>`). Confirm with `gh pr view <n> --json headRefOid`. Reading needs no worktree; create a PR-head worktree only when a rule below lets you run something.
+
+**Running things — one designated runner, everyone else targeted.** Runs find real defects (cross-platform failures, behavior only visible on a built artifact, load-sensitive tests), but several reviewers each running the same suite is pure duplication. So:
+
+- **Designated runner (initial review round):** exactly one reviewer — the lens-1 code reviewer, or the single code reviewer at the light or docs-only tier, as the PM names in the dispatch — runs the profile's full `## Quality gate` once, at the PR head, in a PR-head worktree. A failing blocking item is a **blocker** finding; the result goes on the comment's one "checked" line.
+- **Everyone else:** run only the **targeted** commands needed to reproduce or confirm a specific suspected defect — a single test, a repro script, a build of the artifact the defect lives in — and say so in that finding. Never the full suite or gate for general assurance.
+- **Delta reviews (re-review rounds):** targeted runs only, and only to confirm a blocker or major fix. The evidence that the gate passed is the implementer's Quality gate line in the PR body for the new head, plus `gh pr checks <n>` where CI exists.
 
 ## Existing comments (re-review of an already-open PR)
 

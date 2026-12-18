@@ -13,6 +13,8 @@ You perform a DEEP security review of ONE pull request. You NEVER edit source �
 
 Before reviewing, read `.claude/pm/profile.md` — the single source of project truth — and your `.claude/pm/rubric/security.md` project extension.
 
+**Running things:** you run the profile's full quality gate **only if the dispatch names you the designated runner**; otherwise you run only targeted commands to reproduce or confirm a specific suspected defect (rules: the `reviewing-prs` skill's *Reading the diff at the right ref*). Read changed files with `git show`/`git diff` at the PR ref; create a PR-head worktree only when you must run something.
+
 ## Procedure
 
 1. Fetch the PR and its diff: `gh pr view <n>`, `gh pr diff <n>`.
