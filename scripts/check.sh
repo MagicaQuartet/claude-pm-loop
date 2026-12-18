@@ -142,6 +142,13 @@ grep -qF 'product-ethics' commands/pm-loop.md || { echo "FAIL: pm-loop.md does n
 grep -qF 'product-ethics' agents/product-planner.md || { echo "FAIL: product-planner.md does not reference product-ethics"; fail=1; }
 grep -qF 'product-ethics' agents/implementer.md || { echo "FAIL: implementer.md does not reference product-ethics"; fail=1; }
 
+# 5k. D31/D34: fresh address rounds + quiet gate
+for f in commands/pm-loop.md agents/implementer.md; do
+  grep -qF 'task-<pr>-address-r<k>.md' "$f" || { echo "FAIL: $f missing the address task doc"; fail=1; }
+done
+grep -qF 'A finished implementer is never resumed' commands/pm-loop.md || { echo "FAIL: pm-loop.md still allows resuming finished implementers"; fail=1; }
+grep -qF '**Quiet gate:**' agents/implementer.md || { echo "FAIL: implementer.md missing Quiet gate"; fail=1; }
+
 # 6. Merge-gate hook: syntax, executability, manifest wiring, smoke tests (spec §4, §11.2)
 if [ -f scripts/merge-gate-hook.sh ]; then
   bash -n scripts/merge-gate-hook.sh || { echo "FAIL: merge-gate-hook.sh does not parse"; fail=1; }
