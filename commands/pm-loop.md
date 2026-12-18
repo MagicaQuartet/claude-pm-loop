@@ -67,7 +67,7 @@ Project-specific know-how must **compound continuously**, not evaporate when run
 - `invariant` → the best-fit domain file under `.claude/pm/knowledge/invariants/` (add a new file if none fit)
 - `recurring-finding` → the best-fit category file under `.claude/pm/findings/` (see `findings/index.md` for the category list and trigger signals; add a new category row + file if none fit), **and** the matching invariant into its `.claude/pm/knowledge/invariants/` file so implementers prevent it
 - `gotcha` → the best-fit domain file under `.claude/pm/knowledge/gotchas/` (same add-a-row rule)
-- `decision` → `.claude/pm/knowledge/decisions.md` (date it; **supersede, don't delete** an existing decision)
+- `decision` → `.claude/pm/knowledge/decisions.md` (date it; **supersede, then archive** — a reversed decision gets a new entry, and the superseded one moves to `.claude/pm/knowledge/decisions-archive.md`)
 - `domain` → the best-fit file under `.claude/pm/knowledge/domain/` (add a new file if none fit)
 - `process` → codify into the relevant workflow doc (the profile / a `rubric/` extension) when concrete; otherwise park it in `.claude/pm/knowledge/team-learnings.md`
 
@@ -75,11 +75,26 @@ Project-specific know-how must **compound continuously**, not evaporate when run
 
 **3. Commit (hybrid path) — a PR's own knowledge rides that PR (firm default).** "Own" is decided by **provenance, not timing**: knowledge the PR's change *teaches* — its contract invariants, techniques, decisions, and the findings its **own** review surfaces. (A fact merely *discovered during* a PR that its change does not teach is not its own knowledge.) The active implementer commits the knowledge-doc edits into `.claude/pm/knowledge/` (or `.claude/pm/findings/`) **within that same PR** (initial mode or an address round), so the knowledge lands, reviewed, atomically with the change that taught it — never batched into a later standalone docs PR. Reviewer-sourced knowledge is own knowledge too: in an active address round it rides that round; if review has concluded but the PR is **unmerged**, open **one more address round** to fold it in. Knowledge with genuinely no live PR to ride — a **post-merge insight**, or leftover knowledge orphaned from an already-**merged** PR — is an **orphan**, the only case for the fallback: a separate knowledge-update PR through the normal review + human merge gate. The flip side is the scope-creep guard: never tack **unrelated** knowledge — harvested from other, already-merged PRs — onto an in-flight PR (squash-merge would weld it under the wrong feature title). "Own knowledge in the PR" and "no unrelated knowledge on the PR" are the same principle.
 
-Knowledge is therefore always **committed and lightly reviewed**, never dumped into an ignored file. Dating + supersede-don't-delete keeps decisions' history; invariants that go stale are corrected (they describe *now*); entries are *true when written*, so a consuming agent verifies any named file/function still exists before relying on it.
+Knowledge is therefore always **committed and lightly reviewed**, never dumped into an ignored file. Dating + supersede-then-archive keeps decisions' history (in `decisions-archive.md`); invariants that go stale are corrected (they describe *now*); entries are *true when written*, so a consuming agent verifies any named file/function still exists before relying on it.
 
 **4. Harvest backstop (before deleting a run doc).** Plan docs are ephemeral; their knowledge is not. **Before deleting any run doc, confirm every staged entry is committed** — sweep the run doc for accepted-but-uncommitted knowledge and commit it (via the hybrid path above) first. Deletion removes only ephemeral run state, never knowledge.
 
-**5. Curate (size discipline).** Store bloat is charged against every dispatch that pre-reads the store, and degrades instruction-following — so triage also curates: merge duplicate or superseded entries whenever a triage touches their neighborhood (`decisions.md` keeps supersede-don't-delete; invariants/gotchas describe *now* — collapse corrected entries into their current form). A misfiled entry noticed during such a triage moves to its correct store in the same edit. When a store that any agent doc mandates as a **full pre-read** exceeds **~5,000 words**, scope a refactor issue through the normal loop (not inline): split it into an index + per-domain files with read triggers — the `findings/index.md` pattern — and update the consuming agent docs to read the index plus matching files instead of the whole store; a selectively-consulted store (e.g. `decisions.md`, read per touched area) is curated in place, not split.
+**5. Curate (Knowledge budgets).** Store bloat is charged against every dispatch that pre-reads the store, and degrades instruction-following. Triage keeps stores tidy — merge duplicate or superseded entries whenever a triage touches their neighborhood (invariants/gotchas describe *now*: collapse corrected entries into their current form; a superseded decision moves to `decisions-archive.md`), and a misfiled entry noticed during such a triage moves to its correct store in the same edit — and every store has a hard word budget:
+
+| Store (under `.claude/pm/`) | Budget (`wc -w`) |
+|---|---|
+| `profile.md` | 1,500 |
+| `findings/index.md` | 800 |
+| each file in `findings/`, `knowledge/invariants/`, `knowledge/gotchas/`, `knowledge/domain/` | 2,500 |
+| `knowledge/decisions.md` (active entries) | 3,000 |
+| `knowledge/team-learnings.md` | 1,500 |
+| `knowledge/decisions-archive.md` | none — never pre-read |
+
+The profile's optional `## Knowledge budgets` section may override a store's budget. At every triage, run one `wc -w` over the stores. When a store is over budget:
+1. **Still route the accepted entry** — knowledge is never dropped to meet a budget.
+2. **Dispatch curation in this run.** Unless a curation issue for that store is already open, create one and dispatch it **within the current run, after the run's in-flight PRs that touch that store have merged** (immediately if none do), through the normal loop — so curation never races a task PR's own-knowledge edits. It changes operational docs, so the docs-only carve-out never applies.
+3. **What curation does:** delete PR-history annotations and verification narratives; collapse corrected entries into their current form; reduce an invariant a test or lint rule now enforces to a one-line pointer; move superseded decisions to `decisions-archive.md`; split genuinely large content in a directory store into per-domain files with read triggers (the `findings/index.md` pattern). Fixed-path stores (`profile.md`, `decisions.md`, `findings/index.md`, `team-learnings.md`) are condensed and archived, never split. Curation **must not drop a live invariant** — the curation PR's reviewers check exactly that.
+4. **When curation can't reach the budget** without dropping live content, the curation PR adds `- <store path>: <words> — <reason>` at the curated size to the profile's `## Knowledge budgets` section; open no new curation for that store until it exceeds that override by 20%.
 
 ## Product-ethics reflex
 

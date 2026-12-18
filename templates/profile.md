@@ -2,7 +2,7 @@
 
 The single source of project truth for the pm-loop plugin. Every pm-loop agent
 reads this file first and assumes NOTHING not written here. Keep it lean —
-every dispatched agent pays for these tokens.
+every dispatched agent pays for these tokens. Budget: ≤ 1,500 words (`wc -w`).
 
 ## Project
 
@@ -57,6 +57,9 @@ one per class:
 
 - `<class-name>`: paths [<globs or —>], keywords [<terms>] → code-reviewers <n>, security [yes/no], compliance [yes/no], tests-required [yes/no]
 
+Don't annotate paths or keywords with PR history (which PR added what) — that
+belongs in `.claude/pm/knowledge/decisions.md`, not in a file every agent reads.
+
 <!-- e.g.:
 - `payment`: paths [internal/billing/**], keywords [charge, refund, settle] → code-reviewers 3, security yes, compliance yes, tests-required yes
 - `auth`: paths [—], keywords [login, session, token, permission] → code-reviewers 3, security yes, compliance no
@@ -103,4 +106,15 @@ inherit and records the fallback in the run doc.
 <!-- e.g.:
 - pr-reviewer: <model-name>
 - security-reviewer: <model-name>
+-->
+
+## Knowledge budgets
+
+_Optional (delete if unused — absent means the default budgets in `/pm-loop`'s
+Knowledge section apply)._ Per-store word-budget overrides, added only by a
+curation PR that could not reach the default budget without dropping live
+content. One line per store, `- <store path>: <words> — <reason>`:
+
+<!-- e.g.:
+- knowledge/invariants/<domain>.md: 3100 — every entry guards a live code path
 -->

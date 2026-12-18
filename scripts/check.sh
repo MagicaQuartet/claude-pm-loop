@@ -58,7 +58,7 @@ require_heading() { # file, extended-regex
   grep -qE "$2" "$1" 2>/dev/null || { echo "FAIL: $1 missing /$2/"; fail=1; }
 }
 
-for h in '^## Project' '^## VCS' '^## Quality gate' '^## Architecture map' '^## Security model' '^## Risk classes' '^## Compliance' '^## Tooling' '^## Planner research axes' '^## Review diversity'; do
+for h in '^## Project' '^## VCS' '^## Quality gate' '^## Architecture map' '^## Security model' '^## Risk classes' '^## Compliance' '^## Tooling' '^## Planner research axes' '^## Review diversity' '^## Knowledge budgets'; do
   require_heading templates/profile.md "$h"
 done
 
@@ -167,6 +167,17 @@ if grep -qF 'the address-round delta matches a risk class' skills/reviewing-prs/
 for f in agents/pr-reviewer.md agents/security-reviewer.md agents/compliance-reviewer.md; do
   require_heading "$f" '^## Delta-review mode'
 done
+
+# 5o. D35: knowledge budgets
+for f in commands/pm-loop.md templates/knowledge/decisions.md; do
+  grep -qF 'decisions-archive.md' "$f" || { echo "FAIL: $f missing decisions-archive.md"; fail=1; }
+done
+for f in commands/pm-loop.md templates/profile.md; do
+  grep -qF 'Knowledge budgets' "$f" || { echo "FAIL: $f missing Knowledge budgets"; fail=1; }
+done
+if grep -qF '5,000' commands/pm-loop.md; then echo "FAIL: old ~5,000-word rule still present"; fail=1; fi
+if grep -rqiF "supersede, don't delete" commands agents skills templates; then echo "FAIL: in-place supersede rule still present"; fail=1; fi
+pw=$(wc -w < templates/profile.md | tr -d ' '); [ "$pw" -le 1500 ] || { echo "FAIL: profile template is $pw words (budget <=1500)"; fail=1; }
 
 # 6. Merge-gate hook: syntax, executability, manifest wiring, smoke tests (spec §4, §11.2)
 if [ -f scripts/merge-gate-hook.sh ]; then

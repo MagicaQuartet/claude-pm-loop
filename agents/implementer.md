@@ -19,7 +19,7 @@ Honor the profile's `## Project` constraints and `## Security model`. Do a **bas
 **Before writing code, read the project's knowledge base.** Read `.claude/pm/profile.md` first — the single source of project truth; assume nothing it doesn't state. Then read the stores under `.claude/pm/knowledge/`:
 - `invariants/` — durable codebase facts; read every domain file whose triggers match your issue (when in doubt, read more). Honoring them prevents the recurring findings the review orgs keep filing.
 - `gotchas/` — external-system/tooling traps; same trigger-matching rule.
-- `decisions.md` — the *why* behind any decision your change touches; don't silently undo a recorded trade-off.
+- `decisions.md` — the *why* behind any decision your change touches; don't silently undo a recorded trade-off. (`decisions-archive.md` holds superseded history — read it only on demand.)
 
 These are *true when written*: if an entry names a file, function, or flag, verify it still exists before relying on it. If a design brief is attached to your issue, read that too.
 
