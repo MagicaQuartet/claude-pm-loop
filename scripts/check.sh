@@ -160,6 +160,14 @@ for f in skills/reviewing-prs/SKILL.md agents/pr-reviewer.md agents/security-rev
 done
 if grep -qi 'throwaway worktree' skills/reviewing-prs/SKILL.md; then echo "FAIL: SKILL.md still invites throwaway worktrees"; fail=1; fi
 
+# 5n. D30: re-review by what was addressed
+grep -qF 'newly matches a risk class' skills/reviewing-prs/SKILL.md || { echo "FAIL: SKILL.md missing D30 row 1"; fail=1; }
+grep -qF 're-review: skipped (minor/nit-only)' skills/reviewing-prs/SKILL.md || { echo "FAIL: SKILL.md missing D30 row 4"; fail=1; }
+if grep -qF 'the address-round delta matches a risk class' skills/reviewing-prs/SKILL.md; then echo "FAIL: old full-re-review trigger still present"; fail=1; fi
+for f in agents/pr-reviewer.md agents/security-reviewer.md agents/compliance-reviewer.md; do
+  require_heading "$f" '^## Delta-review mode'
+done
+
 # 6. Merge-gate hook: syntax, executability, manifest wiring, smoke tests (spec §4, §11.2)
 if [ -f scripts/merge-gate-hook.sh ]; then
   bash -n scripts/merge-gate-hook.sh || { echo "FAIL: merge-gate-hook.sh does not parse"; fail=1; }

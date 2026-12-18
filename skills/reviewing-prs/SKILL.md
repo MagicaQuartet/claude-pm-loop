@@ -38,7 +38,16 @@ When in doubt, scale **up**: an unnecessary reviewer is cheap, a missed class of
 
 ## Re-review scope
 
-After an address round, the default re-review is **delta-scoped**: verify each actionable finding's resolution, and review only the diff between the previously reviewed head and the new head (`git diff <reviewed-sha>...<new-head>`), dispatched to **one reviewer per org that raised the addressed findings**. Run a **full re-review at the PR's original tier** when any of these holds: the address-round delta matches a risk class (path or keyword); the delta exceeds the light-tier size limits (> 50 changed lines or > 3 files); or the address round changed files outside the scope of the findings being addressed. Record the scope decision in the run doc.
+After an address round, re-review is decided by **what was addressed**, not by where the delta lands — a fix to a risk-class PR necessarily touches that class's paths, so "the delta touches a risk class" alone says nothing. The delta is `git diff <reviewed-sha>..<new-head>`. The PM applies these rows and records the choice and the row(s) that fired in the run doc:
+
+1. **Full re-review at the recomputed tier** — if the delta **newly matches a risk class the PR did not match at its initial review** (path or keyword). A delta touching a class the PR already matched is *not* this row. When row 1 fires, skip rows 2–4.
+2. **Delta review by one reviewer per org that raised an addressed blocker or major.**
+3. **Delta review by one code reviewer** — if the delta exceeds the light-tier size limits (> 50 changed lines or > 3 files), touches files outside the dispatched scope (the addressed findings' files and their tests), or touches `.claude/pm/**` (knowledge folded into the round). Operational docs are not a risk class, so knowledge edits never fire row 1, but they always get this reviewer, whose mandate adds the operational-docs check: "does this remove or weaken security-relevant guidance?", plus a check that each knowledge pointer resolves.
+4. **No re-review** — when neither row 2 nor row 3 holds (only minors/nits addressed, small, in scope). The PM confirms from the implementer's return that every actionable finding is `done` and the gate passed, and records `re-review: skipped (minor/nit-only)`.
+
+Rows 2 and 3 combine: the reviewer set is their union, de-duplicated (a code reviewer required by both counts once).
+
+**Delta-review mandate** (passed in the dispatch, with the address task doc's path): verify each addressed finding's resolution; review only the delta's lines; file nothing outside the delta unless it is a blocker. Running follows the delta rule in *Reading the diff at the right ref*. A skipped re-review still counts as a round for the round cap; "blockers and majors never auto-pass" is unchanged.
 
 ## Lens assignment
 

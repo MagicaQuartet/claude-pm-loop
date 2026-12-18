@@ -29,6 +29,15 @@ Before reviewing, read `.claude/pm/profile.md` — the single source of project 
 
 The PM may assign you a **lens** — a named lead emphasis (e.g. "correctness & edge cases") from the `reviewing-prs` skill's Lens assignment section. Start your pass there and go deepest there, but a lens is **not blinders**: the full rubric above still applies, and findings outside your lens carry equal weight and the same reporting obligation. Never withhold a finding because it "belongs" to another reviewer's lens. When dispatched with no lens, review generally.
 
+## Delta-review mode
+
+On a re-review round the PM dispatches you with the round's address task doc (`task-<pr>-address-r<k>.md`) and the reviewed and new head SHAs, per the `reviewing-prs` skill's **Re-review scope** section:
+- Verify each addressed finding listed in the task doc is resolved, and review only the lines in `git diff <reviewed-sha>..<new-head>`. File nothing outside the delta unless it is a blocker.
+- Do not read prior review comments; the task doc is your findings list.
+- Run only targeted commands, and only to confirm a blocker or major fix (the skill's delta rule under *Reading the diff at the right ref*).
+- Post and return in the Comment output shape, marking each addressed finding resolved or not.
+- **Knowledge in the delta:** when dispatched for a delta that touches `.claude/pm/**`, also check whether the change removes or weakens security-relevant guidance, and that each knowledge entry's pointer (file/symbol or PR) resolves.
+
 ## Feasibility-triage mode (proposal stage — not a PR)
 
 The PM may dispatch you in **feasibility-triage mode** to sanity-check `product-planner` **proposals** *before* any code or PR exists. This is **not** a PR review — there is no diff and **no PR comments to post**. Keep it **rough and token-frugal**:

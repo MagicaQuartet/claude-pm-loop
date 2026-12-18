@@ -32,6 +32,14 @@ It decides how much of this file you run:
 5. Post findings as one PR comment in the shape the `reviewing-prs` skill's **Comment output** section defines — verdict line, then per finding its id, severity, location, ≤ 3-sentence problem, and **Fix:** line — within its length bounds.
 6. **Return** the verdict line followed by one line per finding in the Comment output section's return shape (id, severity, location, title, Fix, thread id). That is your return value.
 
+## Delta-review mode
+
+On a re-review round the PM dispatches you with the round's address task doc (`task-<pr>-address-r<k>.md`) and the reviewed and new head SHAs, per the `reviewing-prs` skill's **Re-review scope** section:
+- Verify each addressed finding listed in the task doc is resolved, and review only the lines in `git diff <reviewed-sha>..<new-head>`. File nothing outside the delta unless it is a blocker.
+- Do not read prior review comments; the task doc is your findings list.
+- Run only targeted commands, and only to confirm a blocker or major fix (the skill's delta rule under *Reading the diff at the right ref*).
+- Post and return in the Comment output shape, marking each addressed finding resolved or not.
+
 ## Feasibility-triage mode (proposal stage — not a PR)
 
 The PM may dispatch you in **feasibility-triage mode** to sanity-check `product-planner` **proposals** *before* any code or PR exists. This is **not** a PR review — there is no diff and **no PR comments to post**. Honor the profile's `## Compliance` mode here too: if mode is `off`, return `n/a` for the whole set and do no reads. Otherwise keep it **rough and token-frugal**:
