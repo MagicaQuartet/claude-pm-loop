@@ -78,7 +78,19 @@ Applied by the code-review org (`pr-reviewer`), **always** — explicitly **not*
 
 ## Comment output
 
-Post findings as PR comments in English, closing with the `🤖 Written with [Claude Code](https://claude.ai/code)` attribution line; whenever a finding asks for a code change, include a "Suggested fix prompt" block — a copy-pasteable prompt an implementer agent can run to apply that one fix, scoped tightly enough that applying it can't silently absorb unrelated changes.
+Post findings as one PR comment in English, closing with the `🤖 Written with [Claude Code](https://claude.ai/code)` attribution line, in exactly this shape:
+
+```
+**Verdict:** clean | changes-requested (<n>): <b> blocker, <M> major, <m> minor, <k> nit
+### <id> (<severity>): <one-line title>
+**Where:** <file:line>
+<≤ 3 sentences: what is wrong and why it matters>
+**Fix:** <≤ 2 sentences>
+```
+
+- **Every finding carries a Fix: line** saying what to change; a blocker or major may use up to ~5 lines. There are no separate fix-prompt blocks — nothing downstream reads comments (the PM carries each fix to the implementer), so extra fix text is output nobody consumes.
+- **Bounded:** at most ~120 words per finding; at most one line on what you checked; no verification narrative, no restating the diff. A clean review is ≤ 150 words.
+- **Return to the PM:** the verdict line, then one line per finding — `<id> (<severity>) <file:line> — <title> — Fix: <text> — thread <comment/thread id>` — so the PM can build the address task doc without reading posted comments.
 
 ## Reading the diff at the right ref
 

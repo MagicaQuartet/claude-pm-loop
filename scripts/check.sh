@@ -149,6 +149,11 @@ done
 grep -qF 'A finished implementer is never resumed' commands/pm-loop.md || { echo "FAIL: pm-loop.md still allows resuming finished implementers"; fail=1; }
 grep -qF '**Quiet gate:**' agents/implementer.md || { echo "FAIL: implementer.md missing Quiet gate"; fail=1; }
 
+# 5l. D33: bounded comments, no fix-prompt blocks
+if grep -rnF 'Suggested fix prompt' commands agents skills; then echo "FAIL: fix-prompt blocks still prescribed"; fail=1; fi
+grep -qF '**Verdict:** clean | changes-requested' skills/reviewing-prs/SKILL.md || { echo "FAIL: SKILL.md missing the comment shape"; fail=1; }
+grep -qF '120 words' skills/reviewing-prs/SKILL.md || { echo "FAIL: SKILL.md missing the per-finding bound"; fail=1; }
+
 # 6. Merge-gate hook: syntax, executability, manifest wiring, smoke tests (spec §4, §11.2)
 if [ -f scripts/merge-gate-hook.sh ]; then
   bash -n scripts/merge-gate-hook.sh || { echo "FAIL: merge-gate-hook.sh does not parse"; fail=1; }

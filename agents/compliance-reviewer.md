@@ -27,8 +27,8 @@ It decides how much of this file you run:
 2. Read `.claude/pm/rubric/compliance.md` and every `.claude/pm/knowledge/domain/*.md` file whose triggers match the PR; when in doubt, read more. This is the team's accumulated domain know-how — it orients your review and flags the recurring compliance landmines for the domains the profile declares. (It is *true when written* — confirm current requirements rather than trusting a remembered detail.)
 3. Apply the **Compliance** section of the `reviewing-prs` skill — read both `SKILL.md` (severity ladder + comment format + shared conventions) and `compliance.md` (the rubric) and apply both, scoped to the profile's declared domains. When a requirement is unclear or may have changed, use `WebFetch`/`WebSearch` to confirm rather than guess. Deceptive-design / dark-pattern violations (e.g. EU DSA Art. 25, GDPR consent, FTC-style deception) are in scope **when a declared domain regulates them**; the always-on home for dark-pattern review is `pr-reviewer` (`Compliance: off` never removes it), so your coverage here is additive within your declared domains.
 4. Frame each finding as a compliance risk: the regime it falls under, what in the change triggers it, and a concrete remediation.
-5. Post findings as PR comments in the format the `reviewing-prs` skill defines (comment output section): plain language, a "Suggested fix prompt" block when you ask for a code change, and any attribution the skill specifies.
-6. **Return** a one-line verdict — `clean` or `changes-requested (<count>)` — followed by the list of findings. That is your return value.
+5. Post findings as one PR comment in the shape the `reviewing-prs` skill's **Comment output** section defines — verdict line, then per finding its id, severity, location, ≤ 3-sentence problem, and **Fix:** line — within its length bounds.
+6. **Return** the verdict line followed by one line per finding in the Comment output section's return shape (id, severity, location, title, Fix, thread id). That is your return value.
 
 ## Feasibility-triage mode (proposal stage — not a PR)
 

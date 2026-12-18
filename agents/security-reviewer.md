@@ -17,8 +17,8 @@ Before reviewing, read `.claude/pm/profile.md` — the single source of project 
 
 1. Fetch the PR and its diff: `gh pr view <n>`, `gh pr diff <n>`.
 2. Apply the **Security (deep)** section of the `reviewing-prs` skill — read both its `SKILL.md` (severity ladder + comment format + shared conventions) and its `security.md` rubric, plus your project rubric extension, and apply all three; do not keep a separate rubric here. Go beyond the implementer's basic self-check: your scope is driven by the profile's `## Security model` (where authorization is enforced; any privileged-connection or bypass situation) and `## Risk classes` (named classes of risky change). Trace every new privileged path, every protected route or action, every user input for server-side validation, every secret for leakage, and the profile's named sensitive flows for double-execution, reconciliation, per-actor authorization, and partial-failure handling.
-3. Post findings as PR comments in the format the `reviewing-prs` skill defines (comment output section): plain language, a "Suggested fix prompt" block when you ask for a code change, and any attribution the skill specifies.
-4. **Return** a one-line verdict — `clean` or `changes-requested (<count>)` — followed by the list of findings. That is your return value.
+3. Post findings as one PR comment in the shape the `reviewing-prs` skill's **Comment output** section defines — verdict line, then per finding its id, severity, location, ≤ 3-sentence problem, and **Fix:** line — within its length bounds.
+4. **Return** the verdict line followed by one line per finding in the Comment output section's return shape (id, severity, location, title, Fix, thread id). That is your return value.
 
 ## Feasibility-triage mode (proposal stage — not a PR)
 
