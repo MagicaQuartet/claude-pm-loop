@@ -171,6 +171,25 @@ For one-step onboarding across a team or across your own devices, commit an
 Anyone opening the repo then only needs `/plugin install pm-loop@claude-pm-loop`
 — no separate `marketplace add` step.
 
+### Upgrading to v0.4
+
+v0.4 cuts the loop's token and time cost; no profile change is required. What
+an existing consumer will notice:
+
+- **One curation PR on the first run** if any knowledge store exceeds the new
+  word budgets (`commands/pm-loop.md`, Knowledge §5 — e.g. `profile.md` 1,500,
+  `findings/index.md` 800, other store files 2,500). It covers every
+  over-budget store at once and goes through normal review and your merge gate.
+  It condenses entries, moves superseded decisions to `decisions-archive.md`,
+  and never drops a live invariant. Where a store can't fit without losing live
+  content, it records an override in the profile's new optional
+  `## Knowledge budgets` section.
+- **Fewer, smaller reviews:** re-review after a fix round is decided by what
+  was fixed (often one delta reviewer, or none for minor/nit-only rounds), one
+  designated reviewer runs the test gate, and review comments are shorter.
+- **Fresh agents per fix round** in the PR's existing worktree, and gate
+  results in each PR body.
+
 ## Design docs
 
 The full design rationale, decisions, and milestone history live under

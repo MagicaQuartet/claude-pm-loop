@@ -40,10 +40,10 @@ When in doubt, scale **up**: an unnecessary reviewer is cheap, a missed class of
 
 After an address round, re-review is decided by **what was addressed**, not by where the delta lands — a fix to a risk-class PR necessarily touches that class's paths, so "the delta touches a risk class" alone says nothing. The delta is `git diff <reviewed-sha>..<new-head>`. The PM applies these rows and records the choice and the row(s) that fired in the run doc:
 
-1. **Full re-review at the recomputed tier** — if the delta **newly matches a risk class the PR did not match at its initial review** (path or keyword). A delta touching a class the PR already matched is *not* this row. When row 1 fires, skip rows 2–4.
+1. **Full re-review at the recomputed tier** — if the delta **newly matches a risk class the PR has not yet been reviewed at** — neither at its initial review (the PM records those classes in the run doc) nor in an earlier full re-review — by path or keyword; the keyword scan ignores `.claude/pm/**` content, since knowledge entries quote other classes' terms. A delta touching an already-reviewed class is *not* this row. When row 1 fires, skip rows 2–4; the full re-review names a designated runner, like an initial round.
 2. **Delta review by one reviewer per org that raised an addressed blocker or major.**
-3. **Delta review by one code reviewer** — if the delta exceeds the light-tier size limits (> 50 changed lines or > 3 files), touches files outside the dispatched scope (the addressed findings' files and their tests), or touches `.claude/pm/**` (knowledge folded into the round). Operational docs are not a risk class, so knowledge edits never fire row 1, but they always get this reviewer, whose mandate adds the operational-docs check: "does this remove or weaken security-relevant guidance?", plus a check that each knowledge pointer resolves.
-4. **No re-review** — when neither row 2 nor row 3 holds (only minors/nits addressed, small, in scope). The PM confirms from the implementer's return that every actionable finding is `done` and the gate passed, and records `re-review: skipped (minor/nit-only)`.
+3. **Delta review by one code reviewer** — if the delta exceeds the light-tier size limits (> 50 changed lines or > 3 files), touches files outside the dispatched scope (the addressed findings' files and their tests), or touches `.claude/pm/**` or another path in the profile's operational-docs globs (knowledge folded into the round, or a loop-governing doc). Operational docs are not a risk class, so they never fire row 1, but they always get this reviewer, whose mandate adds the operational-docs check: "does this remove or weaken security-relevant guidance?", plus a check that each knowledge pointer resolves.
+4. **No re-review** — when neither row 2 nor row 3 holds (only minors/nits addressed, small, in scope). The PM confirms from the implementer's return that every actionable finding is `done` and the gate passed, and records `re-review: skipped (minor/nit-only)`. A finding returned `not-done` stays open: carry it into the next round's task doc, or, at the round cap, apply the cap rules (blockers/majors escalate; minors/nits may defer).
 
 Rows 2 and 3 combine: the reviewer set is their union, de-duplicated (a code reviewer required by both counts once).
 
@@ -91,6 +91,7 @@ Post findings as one PR comment in English, closing with the `🤖 Written with 
 
 ```
 **Verdict:** clean | changes-requested (<n>): <b> blocker, <M> major, <m> minor, <k> nit
+**Checked:** <one line: what you verified; the gate result if you are the designated runner>
 ### <id> (<severity>): <one-line title>
 **Where:** <file:line>
 <≤ 3 sentences: what is wrong and why it matters>
@@ -99,7 +100,7 @@ Post findings as one PR comment in English, closing with the `🤖 Written with 
 
 - **Every finding carries a Fix: line** saying what to change; a blocker or major may use up to ~5 lines. There are no separate fix-prompt blocks — nothing downstream reads comments (the PM carries each fix to the implementer), so extra fix text is output nobody consumes.
 - **Bounded:** at most ~120 words per finding; at most one line on what you checked; no verification narrative, no restating the diff. A clean review is ≤ 150 words.
-- **Return to the PM:** the verdict line, then one line per finding — `<id> (<severity>) <file:line> — <title> — Fix: <text> — thread <comment/thread id>` — so the PM can build the address task doc without reading posted comments.
+- **Return to the PM:** the verdict line, then one line per finding — `<id> (<severity>) <file:line> — <title> — Fix: <text> — thread <comment/thread id>` — so the PM can build the address task doc without reading posted comments. On a delta review, start the list with one line per addressed finding: `<id>: resolved` or `<id>: not-resolved (<why>)`.
 
 ## Reading the diff at the right ref
 
@@ -107,13 +108,13 @@ Post findings as one PR comment in English, closing with the `🤖 Written with 
 
 **Running things — one designated runner, everyone else targeted.** Runs find real defects (cross-platform failures, behavior only visible on a built artifact, load-sensitive tests), but several reviewers each running the same suite is pure duplication. So:
 
-- **Designated runner (initial review round):** exactly one reviewer — the lens-1 code reviewer, or the single code reviewer at the light or docs-only tier, as the PM names in the dispatch — runs the profile's full `## Quality gate` once, at the PR head, in a PR-head worktree. A failing blocking item is a **blocker** finding; the result goes on the comment's one "checked" line.
+- **Designated runner (initial review round, or a row-1 full re-review):** exactly one reviewer — the lens-1 code reviewer, or the single code reviewer at the light or docs-only tier, as the PM names in the dispatch — runs the profile's full `## Quality gate` once, at the PR head, in a temporary detached worktree (`git worktree add --detach <tmp> <head-sha>` — the implementer's worktree holds the PR branch), removed afterwards (`git worktree remove --force <tmp>`). A failing blocking item is a **blocker** finding; the result goes on the comment's one "checked" line.
 - **Everyone else:** run only the **targeted** commands needed to reproduce or confirm a specific suspected defect — a single test, a repro script, a build of the artifact the defect lives in — and say so in that finding. Never the full suite or gate for general assurance.
 - **Delta reviews (re-review rounds):** targeted runs only, and only to confirm a blocker or major fix. The evidence that the gate passed is the implementer's Quality gate line in the PR body for the new head, plus `gh pr checks <n>` where CI exists.
 
-## Existing comments (re-review of an already-open PR)
+## Existing comments (pre-existing threads at the initial review)
 
-When a PR already carries review comments, assessing each one's legitimacy is part of the review. **Every assessed comment thread must end resolved** — never leave an assessed thread open:
+At the **initial** review, when a PR already carries review comments from humans or third-party tools, assessing each one's legitimacy is part of the review. Delta reviews skip this section — they work from the address task doc and never read prior review comments; the address implementer replies to and resolves the threads it fixes. **Every assessed comment thread must end resolved** — never leave an assessed thread open:
 
 - **Change needed:** the comment flows into the consolidated fix list; once the fix is pushed, reply on that thread with what was changed, then resolve it. The implementer that applies the fix owns this.
 - **Change not needed:** reply with the concrete reason it isn't warranted, then resolve it. The reviewer that judged it owns this.

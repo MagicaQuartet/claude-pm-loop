@@ -179,6 +179,29 @@ if grep -qF '5,000' commands/pm-loop.md; then echo "FAIL: old ~5,000-word rule s
 if grep -rqiF "supersede, don't delete" commands agents skills templates; then echo "FAIL: in-place supersede rule still present"; fail=1; fi
 pw=$(wc -w < templates/profile.md | tr -d ' '); [ "$pw" -le 1500 ] || { echo "FAIL: profile template is $pw words (budget <=1500)"; fail=1; }
 
+# 5p. v0.4 final-review fixes
+grep -qF 'branch --show-current' agents/implementer.md || { echo "FAIL: implementer address mode does not pin commands to the PR worktree"; fail=1; }
+grep -qF 'git worktree prune' agents/implementer.md || { echo "FAIL: implementer cannot recreate a registered-but-missing worktree"; fail=1; }
+grep -qF 'json body' agents/implementer.md || { echo "FAIL: implementer PR-body refresh may drop the rest of the body"; fail=1; }
+for f in agents/implementer.md agents/pr-reviewer.md agents/security-reviewer.md agents/compliance-reviewer.md; do
+  grep -qiF 'do not read prior review comments' "$f" || { echo "FAIL: $f does not forbid reading prior review comments"; fail=1; }
+done
+grep -qF 'Delta reviews skip this section' skills/reviewing-prs/SKILL.md || { echo "FAIL: SKILL Existing comments still applies to delta reviews"; fail=1; }
+grep -qF 'has not yet been reviewed at' skills/reviewing-prs/SKILL.md || { echo "FAIL: D30 row 1 re-fires for already-reviewed classes"; fail=1; }
+grep -qF 'keyword scan ignores' skills/reviewing-prs/SKILL.md || { echo "FAIL: D30 row 1 keyword scan includes knowledge content"; fail=1; }
+grep -qF 'touches `.claude/pm/**`' skills/reviewing-prs/SKILL.md || { echo "FAIL: D30 row 3 lost the knowledge clause"; fail=1; }
+grep -qF 'another path in the profile' skills/reviewing-prs/SKILL.md || { echo "FAIL: D30 row 3 misses operational-docs globs"; fail=1; }
+grep -qF 'not-done' skills/reviewing-prs/SKILL.md || { echo "FAIL: SKILL does not say what happens to not-done findings"; fail=1; }
+grep -qF 'not-resolved' skills/reviewing-prs/SKILL.md || { echo "FAIL: delta-review return has no resolution slot"; fail=1; }
+grep -qF '**Checked:**' skills/reviewing-prs/SKILL.md || { echo "FAIL: comment shape has no Checked line"; fail=1; }
+grep -qF 'worktree add --detach' skills/reviewing-prs/SKILL.md || { echo "FAIL: designated runner has no way to check out the PR head"; fail=1; }
+if grep -qF 'standard one-line verdict' agents/compliance-reviewer.md; then echo "FAIL: compliance minimal mode uses the old return"; fail=1; fi
+grep -qF 'risk classes the PR matched' commands/pm-loop.md || { echo "FAIL: PM does not record initial risk classes"; fail=1; }
+grep -qF '1.2×' commands/pm-loop.md || { echo "FAIL: over-budget check ignores overrides"; fail=1; }
+grep -qF 'one curation issue' commands/pm-loop.md || { echo "FAIL: curation is not batched per run"; fail=1; }
+grep -qE '\[ #<n>\]' commands/pm-loop.md || { echo "FAIL: dispatch grammar still requires #<n> for triage/plan"; fail=1; }
+grep -qF 'Upgrading to v0.4' README.md || { echo "FAIL: README missing the v0.4 upgrade note"; fail=1; }
+
 # 6. Merge-gate hook: syntax, executability, manifest wiring, smoke tests (spec §4, §11.2)
 if [ -f scripts/merge-gate-hook.sh ]; then
   bash -n scripts/merge-gate-hook.sh || { echo "FAIL: merge-gate-hook.sh does not parse"; fail=1; }
@@ -228,7 +251,8 @@ fi
 # 7. cost-report.py: compiles + smoke on a synthetic transcript (spec D36)
 cr=scripts/cost-report.py
 if [ -f "$cr" ]; then
-  python3 -m py_compile "$cr" || { echo "FAIL: cost-report.py does not compile"; fail=1; }
+  python3 -c 'import sys; compile(open(sys.argv[1]).read(), sys.argv[1], "exec")' "$cr" || { echo "FAIL: cost-report.py does not compile"; fail=1; }
+  [ -z "$(git ls-files '*.pyc' '*__pycache__*')" ] || { echo "FAIL: compiled python files are tracked"; fail=1; }
   fx=$(mktemp -d); proj="$fx/projects/-fake-repo"; mkdir -p "$proj/s1/subagents"
   u='{"input_tokens":1000,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":0}'
   asst() { printf '{"type":"assistant","timestamp":"%s","message":{"id":"%s","usage":%s,"content":[]}}\n' "$1" "$2" "$u"; }
@@ -239,6 +263,10 @@ if [ -f "$cr" ]; then
   mkagent a pm-loop:pr-reviewer 'rereview #64 r2 security'
   mkagent b pm-loop:implementer 'implement #59'
   mkagent c pm-loop:pr-reviewer 'Code review PR 9'
+  mkagent d pm-loop:pr-reviewer 'triage proposals'
+  touch -t 202001010000 "$proj/s1.jsonl"
+  { printf '%s\n' '{"type":"user","timestamp":"2026-01-02T00:00:00Z","message":{"role":"user","content":"<command-name>/pm-loop:pm-loop-init</command-name>"}}'
+    asst 2026-01-02T00:01:00Z i1; } > "$proj/s0.jsonl"   # newer, init-only: must not be picked
   out=$(python3 "$cr" --projects-dir "$fx/projects" --project /fake/repo 2>&1); rc=$?
   [ "$rc" -eq 0 ] || { echo "FAIL: cost-report exited $rc on the fixture"; fail=1; }
   echo "$out" | grep -qF 's1.jsonl' || { echo "FAIL: cost-report did not auto-discover the session"; fail=1; }
@@ -246,6 +274,7 @@ if [ -f "$cr" ]; then
   echo "$out" | grep -qE '^rereview +security +1 ' || { echo "FAIL: cost-report missed the rereview row"; fail=1; }
   echo "$out" | grep -qE '^#64 +r2:1' || { echo "FAIL: cost-report missed the per-item round count"; fail=1; }
   echo "$out" | grep -qE '^other ' || { echo "FAIL: cost-report did not bucket a free-form description as other"; fail=1; }
+  echo "$out" | grep -qE '^triage +proposals +1 ' || { echo "FAIL: cost-report did not parse a triage dispatch without #<n>"; fail=1; }
   mkdir -p "$fx/projects/-pm-only"; cp "$proj/s1.jsonl" "$fx/projects/-pm-only/s2.jsonl"
   out=$(python3 "$cr" "$fx/projects/-pm-only/s2.jsonl" 2>&1); rc=$?
   { [ "$rc" -eq 0 ] && echo "$out" | grep -qF 'subagents 0'; } || { echo "FAIL: cost-report broke on a PM-only session"; fail=1; }

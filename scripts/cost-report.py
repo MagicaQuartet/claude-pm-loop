@@ -27,19 +27,19 @@ from collections import defaultdict
 from datetime import datetime
 
 WEIGHTS = {"inp": 1.0, "cw": 1.25, "cr": 0.1, "out": 5.0}
-STAGES = r"implement|address|review|rereview|adversarial|triage|plan"
-DESC_RE = re.compile(r"^(" + STAGES + r") #(\d+)(?: r(\d+))?(?: (\S.*))?$", re.IGNORECASE)
+STAGES = r"implement|address|review|rereview|adversarial|triage|plan|design"
+DESC_RE = re.compile(r"^(" + STAGES + r")(?: #(\d+))?(?: r(\d+))?(?: (\S.*))?$", re.IGNORECASE)
 REVIEW_STAGES = ("review", "rereview", "adversarial")
-PM_MARKER = "<command-name>/pm-loop"
+PM_RE = re.compile(r"<command-name>/pm-loop(?::pm-loop)?</command-name>")  # not /pm-loop-init
 
 
 def parse_description(desc: str) -> tuple[str, int | None, int | None, str]:
-    """Split a dispatch description `<stage> #<n> r<k>[ <org/lens>]`."""
+    """Split a dispatch description `<stage>[ #<n>][ r<k>][ <org/lens>]`."""
     m = DESC_RE.match((desc or "").strip())
     if not m:
         return ("other", None, None, "-")
     stage, num, rnd, org = m.groups()
-    return (stage.lower(), int(num), int(rnd) if rnd else None, org or "-")
+    return (stage.lower(), int(num) if num else None, int(rnd) if rnd else None, org or "-")
 
 
 def _ts(value):
@@ -109,7 +109,7 @@ def _find_session(session, projects_dir, project):
     for path in glob.glob(os.path.join(proj_dir, "*.jsonl")):
         try:
             with open(path, encoding="utf-8", errors="replace") as fh:
-                if PM_MARKER in fh.read():
+                if PM_RE.search(fh.read()):
                     found.append((os.path.getmtime(path), path))
         except OSError:
             continue

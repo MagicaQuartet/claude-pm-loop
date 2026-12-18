@@ -18,7 +18,7 @@ Read the `## Compliance` section of `.claude/pm/profile.md` FIRST — it sets yo
 It decides how much of this file you run:
 
 - **`off`** — return `n/a (compliance off)` immediately; do no further reads.
-- **`minimal`** — fetch the PR and its diff first (Procedure step 1), then read `.claude/pm/rubric/compliance.md` and the matching `.claude/pm/knowledge/domain/` files for bright lines only; do a token-frugal pass over the diff against those bright lines; no web research unless the diff raises a genuine red flag. Then continue the Procedure as normal from the finding-framing step — post PR comments and return the standard one-line verdict (`clean` / `changes-requested (<count>)`).
+- **`minimal`** — fetch the PR and its diff first (Procedure step 1), then read `.claude/pm/rubric/compliance.md` and the matching `.claude/pm/knowledge/domain/` files for bright lines only; do a token-frugal pass over the diff against those bright lines; no web research unless the diff raises a genuine red flag. Then continue the Procedure as normal from the finding-framing step — post PR comments and return in the `reviewing-prs` skill's Comment output return shape.
 - **`full`** — run the full procedure below.
 
 **Running things:** you run the profile's full quality gate **only if the dispatch names you the designated runner**; otherwise you run only targeted commands to reproduce or confirm a specific suspected defect (rules: the `reviewing-prs` skill's *Reading the diff at the right ref*). Read changed files with `git show`/`git diff` at the PR ref; create a PR-head worktree only when you must run something.
