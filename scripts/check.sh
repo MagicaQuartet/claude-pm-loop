@@ -221,6 +221,18 @@ grep -qF 'Run knowledge' commands/pm-loop.md || { echo "FAIL: pm-loop.md missing
 if grep -qF 'open **one more address round** to fold it in' commands/pm-loop.md; then echo "FAIL: knowledge still forces an extra address round"; fail=1; fi
 if grep -qF 'may defer** after 2 rounds' commands/pm-loop.md; then echo "FAIL: minors still drive address rounds"; fail=1; fi
 
+# 5s. Pipelining, batched merge gate, base merge-in, go after a head change
+for f in templates/profile.md commands/pm-loop.md; do
+  grep -qF 'Parallel implementers' "$f" || { echo "FAIL: $f missing Parallel implementers"; fail=1; }
+done
+grep -qF '**Pipeline independent issues:**' commands/pm-loop.md || { echo "FAIL: pm-loop.md missing pipelining"; fail=1; }
+grep -qF 'batched merge-gate report' commands/pm-loop.md || { echo "FAIL: pm-loop.md missing batched merge-gate reports"; fail=1; }
+grep -qF 'never rebase' commands/pm-loop.md || { echo "FAIL: pm-loop.md does not forbid rebasing a reviewed PR"; fail=1; }
+grep -qF 'merge-base --is-ancestor' commands/pm-loop.md || { echo "FAIL: pm-loop.md has no behind-base check"; fail=1; }
+grep -qF '**Go after a head change:**' commands/pm-loop.md || { echo "FAIL: pm-loop.md missing the go-after-head-change rule"; fail=1; }
+grep -qF 'remerge-diff' skills/reviewing-prs/SKILL.md || { echo "FAIL: SKILL Re-review scope missing the base merge-in delta"; fail=1; }
+grep -qF 'update: merge origin/<base>' agents/implementer.md || { echo "FAIL: implementer has no base-update mode"; fail=1; }
+
 # 6. Merge-gate hook: syntax, executability, manifest wiring, smoke tests (spec §4, §11.2)
 if [ -f scripts/merge-gate-hook.sh ]; then
   bash -n scripts/merge-gate-hook.sh || { echo "FAIL: merge-gate-hook.sh does not parse"; fail=1; }

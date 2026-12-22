@@ -86,6 +86,7 @@ _Required._
 - Issue tracker: GitHub Issues via `gh` (the only supported host in v1).
 - Issue templates: <!-- path, e.g. .github/ISSUE_TEMPLATE/, or "none" -->
 - Labels/conventions: <!-- e.g. feat/fix labels; or "none" -->
+- Parallel implementers: 3 <!-- optional; most implementers the PM runs at once (default 3) -->
 
 ## Planner research axes
 

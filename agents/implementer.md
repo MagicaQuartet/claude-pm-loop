@@ -57,3 +57,9 @@ When dispatched to address review feedback on an existing PR, your input is the 
 5. If the task doc hands you knowledge entries, edit the relevant file under `.claude/pm/knowledge/` (or `.claude/pm/findings/`) and include those edits in the same push, so the knowledge lands, reviewed, with the change that taught it.
 6. Reply on each finding's thread (by the id in the task doc) with what you changed, then resolve it, per the `reviewing-prs` skill's thread-resolution conventions.
 7. **Return** the pushed head SHA, the gate result in one line, and each finding as `<id>: done` or `<id>: not-done (<reason>)`. The `## KNOWLEDGE` return block applies here too — surface anything new you learned while addressing feedback.
+
+**Base update.** When the task doc says `update: merge origin/<base>`, there are no findings or threads; steps 1, 2 and 4 still apply, and this replaces the rest:
+- In the PR's worktree, `git fetch origin` and merge `origin/<base>`. Never rebase, never force-push.
+- Resolve conflicts so that both sides' intent survives. If you can't tell what one side intended, stop and report instead of guessing.
+- Commit the merge with nothing but the conflict resolution in it. If the gate then fails, put the fix in a separate commit, so reviewers can see both.
+- **Return** the merge commit SHA, the pushed head SHA, the gate result in one line, `conflicts: none` or `conflicts: <files>`, and any commit you added after the merge.
