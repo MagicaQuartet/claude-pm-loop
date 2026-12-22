@@ -239,6 +239,23 @@ grep -qF '**Reading discipline:**' agents/implementer.md || { echo "FAIL: implem
 grep -qF 'head -n 100' agents/implementer.md || { echo "FAIL: implementer.md does not cap exploratory output"; fail=1; }
 grep -qF 'any long-output command' agents/implementer.md || { echo "FAIL: quiet output not extended beyond the gate"; fail=1; }
 
+# 5u. v0.5 final-review fixes: merge path, run end, base-update review
+grep -qF 'headRefOid` must equal' commands/pm-loop.md || { echo "FAIL: a go is not checked against the head it was given for"; fail=1; }
+grep -qF '<merge-commit>^1' commands/pm-loop.md || { echo "FAIL: base update may sit on top of an unreviewed commit"; fail=1; }
+grep -qF -- '--first-parent <reviewed-sha>..<new-head>' skills/reviewing-prs/SKILL.md || { echo "FAIL: base merge-in delta misses commits before the merge"; fail=1; }
+hl=$(grep -nF 'headRefOid` must equal' commands/pm-loop.md | head -1 | cut -d: -f1); bl=$(grep -nF 'merge-base --is-ancestor' commands/pm-loop.md | head -1 | cut -d: -f1)
+cl=$(grep -nF '**Verify any attached condition at the final head.**' commands/pm-loop.md | head -1 | cut -d: -f1); ml=$(grep -nF -- '--match-head-commit' commands/pm-loop.md | head -1 | cut -d: -f1)
+{ [ "${hl:-0}" -gt 0 ] && [ "${bl:-0}" -gt "$hl" ] && [ "${cl:-0}" -gt "$bl" ] && [ "${ml:-0}" -gt "$cl" ]; } || { echo "FAIL: merge steps are not ordered head check, base update, condition, merge"; fail=1; }
+grep -qF 'Never ask for a go with an open blocker or major' commands/pm-loop.md || { echo "FAIL: a failed base update can still be put up for merge"; fail=1; }
+grep -qF 'stopped on an unclear conflict' commands/pm-loop.md || { echo "FAIL: no rule for an implementer that stops on a conflict"; fail=1; }
+grep -qF '**After each merge:**' commands/pm-loop.md || { echo "FAIL: waiting issues and other PRs are not revisited after a merge"; fail=1; }
+if grep -qF "this was the run's final open PR" commands/pm-loop.md; then echo "FAIL: run end still ignores issues without a PR"; fail=1; fi
+grep -qF 'nothing of this run remains' commands/pm-loop.md || { echo "FAIL: run end condition missing"; fail=1; }
+grep -qF 'merges or is closed' commands/pm-loop.md || { echo "FAIL: an issue can wait forever on a closed PR"; fail=1; }
+grep -qF 'Follow-up issues are backlog' commands/pm-loop.md || { echo "FAIL: follow-up issues can keep a run from ending"; fail=1; }
+grep -qF 'never staged as Run knowledge' commands/pm-loop.md || { echo "FAIL: the knowledge PR can spawn another one"; fail=1; }
+grep -qF 'task-<pr>-update.md' agents/pr-reviewer.md || { echo "FAIL: delta reviewer has no base-update rule"; fail=1; }
+
 # 6. Merge-gate hook: syntax, executability, manifest wiring, smoke tests (spec §4, §11.2)
 if [ -f scripts/merge-gate-hook.sh ]; then
   bash -n scripts/merge-gate-hook.sh || { echo "FAIL: merge-gate-hook.sh does not parse"; fail=1; }
@@ -313,6 +330,11 @@ EOF
   cat > "$proj/s1/subagents/agent-e.jsonl" <<EOF
 {"type":"assistant","timestamp":"2026-01-01T00:45:00Z","message":{"id":"xe",$U,"content":[{"type":"text","text":"**Verdict:** changes-requested (2): 0 blocker, 2 major, 0 minor, 0 nit"}]}}
 EOF
+  # reviewers usually return through the SubagentHandback tool, not a text block
+  mkagent h pm-loop:security-reviewer 'review #70 r1 security'
+  cat > "$proj/s1/subagents/agent-h.jsonl" <<EOF
+{"type":"assistant","timestamp":"2026-01-01T00:46:00Z","message":{"id":"xh",$U,"content":[{"type":"tool_use","id":"t2","name":"SubagentHandback","input":{"message":"**Verdict:** changes-requested (2): 1 blocker, 0 major, 1 minor, 0 nit"}}]}}
+EOF
   mkagent f pm-loop:implementer 'address #70 r1'
   mkagent g pm-loop:pr-reviewer 'memo #59'
   touch -t 202001010000 "$proj/s1.jsonl"
@@ -329,7 +351,7 @@ EOF
   echo "$out" | grep -qE '^time: active 0\.2h [|] idle 0\.8h [|] PM alone 0\.0h$' || { echo "FAIL: cost-report time split wrong"; fail=1; }
   echo "$out" | grep -qE '^compactions: implementer 1$' || { echo "FAIL: cost-report did not count the compaction"; fail=1; }
   echo "$out" | grep -qE '^memo +- +1 ' || { echo "FAIL: cost-report did not parse a memo dispatch"; fail=1; }
-  echo "$out" | grep -qE '^#70 +0\.2h +rounds 1 +address 1 +r1 0/2/0/0$' || { echo "FAIL: cost-report per-PR line for #70 wrong"; fail=1; }
+  echo "$out" | grep -qE '^#70 +0\.2h +rounds 1 +address 1 +r1 1/2/1/0$' || { echo "FAIL: cost-report per-PR line for #70 wrong"; fail=1; }
   echo "$out" | grep -qE '^#64 +0\.0h +rounds 2 +address 0 +r1 -$' || { echo "FAIL: cost-report per-PR line for #64 wrong"; fail=1; }
   echo "$out" | grep -qE '^per-PR own busy: median 0\.1h mean 0\.1h over 2 PRs$' || { echo "FAIL: cost-report per-PR summary wrong"; fail=1; }
   mkdir -p "$fx/projects/-pm-only"; cp "$proj/s1.jsonl" "$fx/projects/-pm-only/s2.jsonl"

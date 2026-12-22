@@ -37,6 +37,7 @@ On a re-review round the PM dispatches you with the round's address task doc (`t
 - Run only targeted commands, and only to confirm a blocker or major fix (the skill's delta rule under *Reading the diff at the right ref*).
 - Post and return in the Comment output shape, marking each addressed finding resolved or not.
 - **Knowledge in the delta:** when dispatched for a delta that touches `.claude/pm/**`, also check whether the change removes or weakens security-relevant guidance, and that each knowledge entry's pointer (file/symbol or PR) resolves.
+- **Base update:** when the task doc is `task-<pr>-update.md` instead, the PR had its base branch merged in and there are no addressed findings. Do not review `<reviewed-sha>..<new-head>`; review the delta the skill's **Base merge-in** rule defines — did the conflict resolution keep both sides' intent, and drop no guard, check, or test?
 
 ## Feasibility-triage mode (proposal stage — not a PR)
 

@@ -117,6 +117,8 @@ def load_usage(path: str) -> dict:
                 continue
             verdict = parse_verdict(text) or verdict
             for b in blocks:
+                if b.get("type") == "tool_use" and b.get("name") == "SubagentHandback":  # how most agents return
+                    verdict = parse_verdict(json.dumps(b.get("input"), ensure_ascii=False)) or verdict
                 if b.get("type") == "tool_use" and "gh pr create" in json.dumps(b.get("input")):
                     pr_create_ids.add(b.get("id"))
             usage = msg.get("usage")
