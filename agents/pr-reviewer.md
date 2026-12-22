@@ -45,6 +45,25 @@ The PM may dispatch you in **feasibility-triage mode** to sanity-check `product-
 - Do a **shallow** check against the profile's `## Architecture map` (or a quick top-level listing of the repo when the map is absent or empty) — no deep tracing, no web research unless a proposal raises a genuine red flag.
 - **Return** a compact per-proposal verdict — `✅ feasible` / `⚠️ concern` / `🛑 blocker` + ≤1 line rationale each; `n/a` for proposals outside your domain. That list is your entire return — post nothing.
 
+## Risk-memo mode (before build — not a PR)
+
+The PM may dispatch you in **risk-memo mode** with an issue number (and any design brief) *before* the issue is implemented. Your memo tells the implementer what a reviewer would otherwise have to file. There is no diff, and you **post nothing** — no PR, issue, or comment.
+- **Read:** the issue (`gh issue view <n>`) and any design brief; the profile's `## Risk classes`, `## Security model`, named sensitive flows, and `## Quality gate`; `.claude/pm/findings/index.md` plus every category file whose trigger matches the issue text or the code area it names (the two-signal rule from Procedure step 2, applied to the issue instead of a diff); the matching `invariants/` and `gotchas/` files under `.claude/pm/knowledge/`; and the `reviewing-prs` skill's `code-review.md` and `security.md`. Run the skill's **Product ethics** signal scan on the issue. Take a **shallow** look at the code area the issue names — no deep tracing.
+- **Effort:** about 10 minutes or 40 tool calls. The implementer waits for you.
+- **Return** the memo and nothing else (plus the optional `## KNOWLEDGE` block), at most ~300 words, ≤ 8 checks and ≤ 5 tests, in exactly this shape:
+
+```
+Likely risk classes: <name — what it demands (tests-required / security yes / compliance)>
+Likely files: <paths or globs>
+Checks:
+- R1 <one verifiable line: what a reviewer would file if this were missed>
+Tests to include:
+- T1 <one line>
+```
+
+- **Be specific to this issue:** a platform difference, a failure path that must fail closed, an authorization guard, input validation, a migration, concurrency, cleanup. A memo that restates the generic rubric has failed; fewer, sharper checks beat a full list.
+- **`Likely files`** also decides which issues may run in parallel, so name every file or directory you expect the change to touch, including shared ones (route tables, schemas, lockfiles).
+
 ## `## KNOWLEDGE` return block (optional)
 
 End your return with an optional `## KNOWLEDGE` block listing **durable** things you learned that aren't already in the knowledge base — one candidate per line as `[category] one-line claim — where observed (file/PR/symptom)`, `category` ∈ {invariant, recurring-finding, gotcha, decision, domain, process}. The same class of finding filed across PRs is a strong `recurring-finding` candidate. Omit the block when nothing new; don't curate or dedup — the PM does. This does not change your primary deliverable (the verdict + findings). **Never record secrets, credentials, tokens, or connection strings in knowledge entries** — redact and reference by name.

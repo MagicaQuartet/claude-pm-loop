@@ -202,6 +202,16 @@ grep -qF 'one curation issue' commands/pm-loop.md || { echo "FAIL: curation is n
 grep -qE '\[ #<n>\]' commands/pm-loop.md || { echo "FAIL: dispatch grammar still requires #<n> for triage/plan"; fail=1; }
 grep -qF 'Upgrading to v0.4' README.md || { echo "FAIL: README missing the v0.4 upgrade note"; fail=1; }
 
+# 5q. Risk memo before build, isolated from round 1
+require_heading agents/pr-reviewer.md '^## Risk-memo mode'
+grep -qF 'Likely files:' agents/pr-reviewer.md || { echo "FAIL: pr-reviewer risk memo has no Likely files line"; fail=1; }
+grep -qF '**Risk memo:**' commands/pm-loop.md || { echo "FAIL: pm-loop.md missing the Risk memo step"; fail=1; }
+grep -qF 'memo: skipped' commands/pm-loop.md || { echo "FAIL: pm-loop.md does not record memo skips"; fail=1; }
+grep -qF 'memo-missed' commands/pm-loop.md || { echo "FAIL: pm-loop.md does not tag round-1 findings against the memo"; fail=1; }
+grep -qF 'never passes the memo' commands/pm-loop.md || { echo "FAIL: pm-loop.md does not isolate the memo from review dispatches"; fail=1; }
+grep -qF 'never in the PR body' agents/implementer.md || { echo "FAIL: implementer may leak the memo checklist into the PR"; fail=1; }
+grep -qE 'stage ∈ \{[^}]*`memo`' commands/pm-loop.md || { echo "FAIL: dispatch grammar lacks the memo stage"; fail=1; }
+
 # 6. Merge-gate hook: syntax, executability, manifest wiring, smoke tests (spec §4, §11.2)
 if [ -f scripts/merge-gate-hook.sh ]; then
   bash -n scripts/merge-gate-hook.sh || { echo "FAIL: merge-gate-hook.sh does not parse"; fail=1; }
