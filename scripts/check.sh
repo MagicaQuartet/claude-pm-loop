@@ -233,6 +233,11 @@ grep -qF '**Go after a head change:**' commands/pm-loop.md || { echo "FAIL: pm-l
 grep -qF 'remerge-diff' skills/reviewing-prs/SKILL.md || { echo "FAIL: SKILL Re-review scope missing the base merge-in delta"; fail=1; }
 grep -qF 'update: merge origin/<base>' agents/implementer.md || { echo "FAIL: implementer has no base-update mode"; fail=1; }
 
+# 5t. Implementer reading discipline
+grep -qF '**Reading discipline:**' agents/implementer.md || { echo "FAIL: implementer.md missing Reading discipline"; fail=1; }
+grep -qF 'head -n 100' agents/implementer.md || { echo "FAIL: implementer.md does not cap exploratory output"; fail=1; }
+grep -qF 'any long-output command' agents/implementer.md || { echo "FAIL: quiet output not extended beyond the gate"; fail=1; }
+
 # 6. Merge-gate hook: syntax, executability, manifest wiring, smoke tests (spec §4, §11.2)
 if [ -f scripts/merge-gate-hook.sh ]; then
   bash -n scripts/merge-gate-hook.sh || { echo "FAIL: merge-gate-hook.sh does not parse"; fail=1; }
