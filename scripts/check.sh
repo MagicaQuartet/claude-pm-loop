@@ -212,6 +212,15 @@ grep -qF 'never passes the memo' commands/pm-loop.md || { echo "FAIL: pm-loop.md
 grep -qF 'never in the PR body' agents/implementer.md || { echo "FAIL: implementer may leak the memo checklist into the PR"; fail=1; }
 grep -qE 'stage ∈ \{[^}]*`memo`' commands/pm-loop.md || { echo "FAIL: dispatch grammar lacks the memo stage"; fail=1; }
 
+# 5r. Minor/nit-only results run no address round; run knowledge
+grep -qF '**No round for minor/nit-only results:**' commands/pm-loop.md || { echo "FAIL: pm-loop.md missing the minor/nit-only rule"; fail=1; }
+grep -qF 'deferred to #<n>' commands/pm-loop.md || { echo "FAIL: pm-loop.md does not resolve deferred threads"; fail=1; }
+grep -qF 'fix the minors now' commands/pm-loop.md || { echo "FAIL: pm-loop.md has no human override for minors"; fail=1; }
+grep -qF 'fix the minors now' skills/reviewing-prs/SKILL.md || { echo "FAIL: SKILL row 4 not reconciled with the minor/nit-only rule"; fail=1; }
+grep -qF 'Run knowledge' commands/pm-loop.md || { echo "FAIL: pm-loop.md missing run knowledge"; fail=1; }
+if grep -qF 'open **one more address round** to fold it in' commands/pm-loop.md; then echo "FAIL: knowledge still forces an extra address round"; fail=1; fi
+if grep -qF 'may defer** after 2 rounds' commands/pm-loop.md; then echo "FAIL: minors still drive address rounds"; fail=1; fi
+
 # 6. Merge-gate hook: syntax, executability, manifest wiring, smoke tests (spec §4, §11.2)
 if [ -f scripts/merge-gate-hook.sh ]; then
   bash -n scripts/merge-gate-hook.sh || { echo "FAIL: merge-gate-hook.sh does not parse"; fail=1; }
