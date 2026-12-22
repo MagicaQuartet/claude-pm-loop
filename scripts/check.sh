@@ -201,6 +201,7 @@ grep -qF '1.2×' commands/pm-loop.md || { echo "FAIL: over-budget check ignores 
 grep -qF 'one curation issue' commands/pm-loop.md || { echo "FAIL: curation is not batched per run"; fail=1; }
 grep -qE '\[ #<n>\]' commands/pm-loop.md || { echo "FAIL: dispatch grammar still requires #<n> for triage/plan"; fail=1; }
 grep -qF 'Upgrading to v0.4' README.md || { echo "FAIL: README missing the v0.4 upgrade note"; fail=1; }
+grep -qF 'Upgrading to v0.5' README.md || { echo "FAIL: README missing the v0.5 upgrade note"; fail=1; }
 
 # 5q. Risk memo before build, isolated from round 1
 require_heading agents/pr-reviewer.md '^## Risk-memo mode'

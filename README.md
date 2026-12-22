@@ -205,6 +205,27 @@ an existing consumer will notice:
 - **Fresh agents per fix round** in the PR's existing worktree, and gate
   results in each PR body.
 
+### Upgrading to v0.5
+
+v0.5 cuts re-work and waiting; first-round review is unchanged and no profile
+change is required. What an existing consumer will notice:
+
+- **A risk memo before non-trivial builds:** a reviewer lists what a review
+  would likely catch, and the implementer builds against it. First-round
+  reviewers never see it.
+- **No fix round for minor findings:** when a review finds only minors and
+  nits, they go to one follow-up issue for that PR. Say "fix the minors now" to
+  have them fixed before merge.
+- **Knowledge PRs:** knowledge from PRs that had no fix round lands in one
+  knowledge PR at the end of the run.
+- **Issues in parallel:** up to three independent issues are built at once (set
+  `Parallel implementers` under the profile's `## Tooling` to change it), and
+  PRs that are ready together arrive as one batched merge request.
+- **PRs are brought up to date before merge:** if the base branch moved, the
+  loop merges it in and re-runs the quality gate. Your go still holds if that
+  was conflict-free; otherwise the loop asks again.
+- **New `cost-report.py` lines:** see [Measuring a run](#measuring-a-run).
+
 ## Design docs
 
 The full design rationale, decisions, and milestone history live under
