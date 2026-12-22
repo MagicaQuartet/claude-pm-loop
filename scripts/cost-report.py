@@ -81,7 +81,7 @@ def union_seconds(intervals: list[tuple[float, float]]) -> float:
 def load_usage(path: str) -> dict:
     """Sum one transcript's usage, de-duplicating assistant records by message id."""
     calls = {}
-    first = last = None
+    first = last = loop_start = None
     times = []
     compactions = 0
     pr_created = verdict = None
@@ -109,6 +109,8 @@ def load_usage(path: str) -> dict:
             text = "\n".join(str(b.get("text") or "") for b in blocks if b.get("type") == "text")
             if rec.get("type") == "user":
                 compactions += COMPACTION_MARK in text[:400]
+                if loop_start is None and t and PM_RE.search(text):
+                    loop_start = t
                 for b in blocks:
                     if pr_created is None and b.get("type") == "tool_result" and b.get("tool_use_id") in pr_create_ids:
                         url = re.search(r"/pull/(\d+)", json.dumps(b.get("content")))
@@ -144,6 +146,7 @@ def load_usage(path: str) -> dict:
         avg_ctx=ctx_total / len(calls) if calls else 0.0,
         first=first,
         last=last,
+        loop_start=loop_start,
         times=sorted(times),
         compactions=compactions,
         pr_created=pr_created,
@@ -189,10 +192,23 @@ def _subagents(session_path):
     return out
 
 
+def _rereviews_off_by_one(parsed) -> set:
+    """PRs whose re-reviews carry the address round's number (r1) instead of their own (r2)."""
+    return {num for stage, num, rnd, _ in parsed if stage == "rereview" and (rnd or 1) == 1}
+
+
+def _review_round(stage, num, rnd, off_by_one) -> int:
+    return (rnd or 1) + (stage == "rereview" and num in off_by_one)
+
+
 def _print_time(pm, subs):
-    agents = [iv for _, _, u in subs for iv in active_intervals(u["times"])]
-    everyone = agents + active_intervals(pm["times"])
-    stamps = pm["times"] + [t for _, _, u in subs for t in u["times"]]
+    # a session may hold other work before /pm-loop was typed; that is not the run's time
+    since = pm["loop_start"].timestamp() if pm["loop_start"] else float("-inf")
+    pm_times = [t for t in pm["times"] if t >= since]
+    sub_times = [[t for t in u["times"] if t >= since] for _, _, u in subs]
+    agents = [iv for times in sub_times for iv in active_intervals(times)]
+    everyone = agents + active_intervals(pm_times)
+    stamps = pm_times + [t for times in sub_times for t in times]
     span = max(stamps) - min(stamps) if stamps else 0.0
     active = union_seconds(everyone)
     print(f"time: active {active / 3600:.1f}h | idle {max(0.0, span - active) / 3600:.1f}h "
@@ -211,6 +227,7 @@ def _print_per_pr(subs):
     parsed = [(parse_description(desc), u) for desc, _, u in subs]
     issue_to_pr = {num: u["pr_created"] for (stage, num, _, _), u in parsed
                    if stage == "implement" and num is not None and u["pr_created"]}
+    off_by_one = _rereviews_off_by_one(p for p, _ in parsed)
     prs = defaultdict(lambda: {"iv": [], "rounds": 0, "address": 0, "r1": None})
     for (stage, num, rnd, org), u in parsed:
         pr = u["pr_created"] or (issue_to_pr.get(num, num) if stage in ("memo", "implement", "design") else num)
@@ -219,7 +236,7 @@ def _print_per_pr(subs):
         row = prs[pr]
         row["iv"] += active_intervals(u["times"])
         if stage in REVIEW_STAGES:
-            row["rounds"] = max(row["rounds"], rnd or 1)
+            row["rounds"] = max(row["rounds"], _review_round(stage, num, rnd, off_by_one))
         if stage == "address" and org.lower() != "update":
             row["address"] += 1
         if stage == "review" and (rnd or 1) == 1 and u["verdict"]:
@@ -256,7 +273,8 @@ def main(argv: list[str]) -> int:
         return 2
 
     total = pm["cost"] + sum(u["cost"] for _, _, u in subs) or 1.0
-    wall = (pm["last"] - pm["first"]).total_seconds() / 3600 if pm["first"] and pm["last"] else 0.0
+    start = pm["loop_start"] or pm["first"]
+    wall = (pm["last"] - start).total_seconds() / 3600 if start and pm["last"] else 0.0
     print(f"pm-loop cost report: {path}")
     print(f"wall {wall:.1f}h | PM calls {pm['calls']} | PM share {pm['cost'] / total * 100:.0f}% "
           f"| subagents {len(subs)} | total {total / 1e6:.2f}M units")
@@ -266,6 +284,7 @@ def main(argv: list[str]) -> int:
 
     rows = defaultdict(lambda: {"n": 0, "cost": 0.0, "ctx": 0.0, "calls": 0, "iv": []})
     rounds = defaultdict(lambda: defaultdict(int))
+    off_by_one = _rereviews_off_by_one(parse_description(desc) for desc, _, _ in subs)
     for desc, _, u in subs:
         stage, num, rnd, org = parse_description(desc)
         row = rows[(stage, org)]
@@ -275,7 +294,7 @@ def main(argv: list[str]) -> int:
         row["calls"] += u["calls"]
         row["iv"] += active_intervals(u["times"])
         if stage in REVIEW_STAGES and num is not None:
-            rounds[num][rnd or 1] += 1
+            rounds[num][_review_round(stage, num, rnd, off_by_one)] += 1
 
     print(f"{'stage':<12}{'org/lens':<12}{'n':>3}  share  avg-ctx   wall")
     for (stage, org), row in sorted(rows.items(), key=lambda kv: -kv[1]["cost"]):

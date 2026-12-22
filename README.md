@@ -137,8 +137,9 @@ python3 <plugin-dir>/scripts/cost-report.py <session-id> # a specific session
 
 It also shows where the time went:
 
-- **`time:`** — active versus idle wall time; a silence longer than 10 minutes
-  counts as idle. "PM alone" is time the PM worked with no subagent running.
+- **`time:`** — active versus idle wall time, counted from the `/pm-loop`
+  command; a silence longer than 10 minutes counts as idle. "PM alone" is
+  time the PM worked with no subagent running.
 - **`compactions:`** — how often each agent type ran out of context and was
   auto-compacted.
 - **`wall`** — per stage × org, the wall time during which at least one of the

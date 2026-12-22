@@ -310,7 +310,9 @@ if [ -f "$cr" ]; then
   fx=$(mktemp -d); proj="$fx/projects/-fake-repo"; mkdir -p "$proj/s1/subagents"
   u='{"input_tokens":1000,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":0}'
   asst() { printf '{"type":"assistant","timestamp":"%s","message":{"id":"%s","usage":%s,"content":[]}}\n' "$1" "$2" "$u"; }
-  { printf '%s\n' '{"type":"user","timestamp":"2026-01-01T00:00:00Z","message":{"role":"user","content":"<command-name>/pm-loop</command-name>"}}'
+  # work before the /pm-loop command is not part of the run's time
+  { printf '%s\n' '{"type":"user","timestamp":"2025-12-31T20:00:00Z","message":{"role":"user","content":"<command-name>/plugin</command-name>"}}'
+    printf '%s\n' '{"type":"user","timestamp":"2026-01-01T00:00:00Z","message":{"role":"user","content":"<command-name>/pm-loop</command-name>"}}'
     asst 2026-01-01T01:00:00Z m1; asst 2026-01-01T01:00:01Z m1; } > "$proj/s1.jsonl"   # same id twice → 1 call
   mkagent() { printf '{"agentType":"%s","description":"%s"}\n' "$2" "$3" > "$proj/s1/subagents/agent-$1.meta.json"
               asst 2026-01-01T00:30:00Z "x$1" > "$proj/s1/subagents/agent-$1.jsonl"; }
@@ -337,6 +339,7 @@ EOF
 EOF
   mkagent f pm-loop:implementer 'address #70 r1'
   mkagent g pm-loop:pr-reviewer 'memo #59'
+  mkagent i pm-loop:pr-reviewer 'rereview #70 r1 code'   # mislabeled with the address round's number: still round 2
   touch -t 202001010000 "$proj/s1.jsonl"
   { printf '%s\n' '{"type":"user","timestamp":"2026-01-02T00:00:00Z","message":{"role":"user","content":"<command-name>/pm-loop:pm-loop-init</command-name>"}}'
     asst 2026-01-02T00:01:00Z i1; } > "$proj/s0.jsonl"   # newer, init-only: must not be picked
@@ -348,10 +351,12 @@ EOF
   echo "$out" | grep -qE '^#64 +r2:1' || { echo "FAIL: cost-report missed the per-item round count"; fail=1; }
   echo "$out" | grep -qE '^other ' || { echo "FAIL: cost-report did not bucket a free-form description as other"; fail=1; }
   echo "$out" | grep -qE '^triage +proposals +1 ' || { echo "FAIL: cost-report did not parse a triage dispatch without #<n>"; fail=1; }
+  echo "$out" | grep -qE '^wall 1\.0h ' || { echo "FAIL: cost-report wall time does not start at the /pm-loop command"; fail=1; }
+  echo "$out" | grep -qE '^#70 +r1:2 r2:1$' || { echo "FAIL: cost-report counts a re-review as round 1"; fail=1; }
   echo "$out" | grep -qE '^time: active 0\.2h [|] idle 0\.8h [|] PM alone 0\.0h$' || { echo "FAIL: cost-report time split wrong"; fail=1; }
   echo "$out" | grep -qE '^compactions: implementer 1$' || { echo "FAIL: cost-report did not count the compaction"; fail=1; }
   echo "$out" | grep -qE '^memo +- +1 ' || { echo "FAIL: cost-report did not parse a memo dispatch"; fail=1; }
-  echo "$out" | grep -qE '^#70 +0\.2h +rounds 1 +address 1 +r1 1/2/1/0$' || { echo "FAIL: cost-report per-PR line for #70 wrong"; fail=1; }
+  echo "$out" | grep -qE '^#70 +0\.2h +rounds 2 +address 1 +r1 1/2/1/0$' || { echo "FAIL: cost-report per-PR line for #70 wrong"; fail=1; }
   echo "$out" | grep -qE '^#64 +0\.0h +rounds 2 +address 0 +r1 -$' || { echo "FAIL: cost-report per-PR line for #64 wrong"; fail=1; }
   echo "$out" | grep -qE '^per-PR own busy: median 0\.1h mean 0\.1h over 2 PRs$' || { echo "FAIL: cost-report per-PR summary wrong"; fail=1; }
   mkdir -p "$fx/projects/-pm-only"; cp "$proj/s1.jsonl" "$fx/projects/-pm-only/s2.jsonl"
@@ -363,6 +368,7 @@ else
   echo "FAIL: scripts/cost-report.py missing (section 7)"; fail=1
 fi
 grep -qF 'Dispatch descriptions' commands/pm-loop.md || { echo "FAIL: pm-loop.md missing Dispatch descriptions rule"; fail=1; }
+grep -qF 'after `address #64 r1` comes `rereview #64 r2`' commands/pm-loop.md || { echo "FAIL: pm-loop.md does not say which round a rereview takes"; fail=1; }
 grep -qF '## Measuring a run' README.md || { echo "FAIL: README missing Measuring a run"; fail=1; }
 
 [ "$fail" -eq 0 ] && echo "OK: all checks passed"
