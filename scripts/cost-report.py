@@ -2,8 +2,10 @@
 """Where did a /pm-loop run spend its tokens?
 
 Reads one run's local Claude Code transcripts (the PM session plus every
-subagent it dispatched) and prints price-weighted token use by stage and
-org, plus review dispatches per PR round. Local files only; no network.
+subagent it dispatched) and prints: active vs idle wall time, context
+compactions per agent type, price-weighted token use and wall time by stage
+and org, review dispatches per PR round, and each PR's own busy time, rounds
+and round-1 verdicts. Local files only; no network.
 
 Units are input-token equivalents under relative price weights (WEIGHTS),
 not dollars. The transcript format is Claude Code-internal, so this is a
@@ -22,15 +24,22 @@ import glob
 import json
 import os
 import re
+import statistics
 import sys
 from collections import defaultdict
 from datetime import datetime
 
 WEIGHTS = {"inp": 1.0, "cw": 1.25, "cr": 0.1, "out": 5.0}
-STAGES = r"implement|address|review|rereview|adversarial|triage|plan|design"
+STAGES = r"implement|address|review|rereview|adversarial|triage|plan|design|memo"
 DESC_RE = re.compile(r"^(" + STAGES + r")(?: #(\d+))?(?: r(\d+))?(?: (\S.*))?$", re.IGNORECASE)
 REVIEW_STAGES = ("review", "rereview", "adversarial")
 PM_RE = re.compile(r"<command-name>/pm-loop(?::pm-loop)?</command-name>")  # not /pm-loop-init
+IDLE_GAP_S = 600  # a longer silence between records counts as idle
+COMPACTION_MARK = "continued from a previous conversation that ran out of context"
+VERDICT_RE = re.compile(
+    r"\*\*Verdict:\*\*\s*(?:(clean)\b|changes-requested\s*\(\d+\):\s*"
+    r"(\d+) blockers?,\s*(\d+) majors?,\s*(\d+) minors?,\s*(\d+) nits?)"
+)
 
 
 def parse_description(desc: str) -> tuple[str, int | None, int | None, str]:
@@ -49,10 +58,34 @@ def _ts(value):
         return None
 
 
+def parse_verdict(text: str) -> tuple[int, int, int, int] | None:
+    """Last review verdict in `text` as (blocker, major, minor, nit), or None."""
+    found = None
+    for m in VERDICT_RE.finditer(text):
+        found = (0, 0, 0, 0) if m.group(1) else tuple(int(g) for g in m.groups()[1:])
+    return found
+
+
+def active_intervals(times: list[float], gap: float = IDLE_GAP_S) -> list[tuple[float, float]]:
+    return [(a, b) for a, b in zip(times, times[1:]) if b - a < gap]
+
+
+def union_seconds(intervals: list[tuple[float, float]]) -> float:
+    total, end = 0.0, float("-inf")
+    for a, b in sorted(intervals):
+        total += max(0.0, b - max(a, end))
+        end = max(end, b)
+    return total
+
+
 def load_usage(path: str) -> dict:
     """Sum one transcript's usage, de-duplicating assistant records by message id."""
     calls = {}
     first = last = None
+    times = []
+    compactions = 0
+    pr_created = verdict = None
+    pr_create_ids = set()
     with open(path, encoding="utf-8", errors="replace") as fh:
         for line in fh:
             try:
@@ -65,9 +98,27 @@ def load_usage(path: str) -> dict:
             if t:
                 first = first if first and first <= t else t
                 last = last if last and last >= t else t
+                times.append(t.timestamp())
             msg = rec.get("message")
-            if rec.get("type") != "assistant" or not isinstance(msg, dict):
+            if not isinstance(msg, dict):
                 continue
+            content = msg.get("content")
+            if isinstance(content, str):
+                content = [{"type": "text", "text": content}]
+            blocks = [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
+            text = "\n".join(str(b.get("text") or "") for b in blocks if b.get("type") == "text")
+            if rec.get("type") == "user":
+                compactions += COMPACTION_MARK in text[:400]
+                for b in blocks:
+                    if pr_created is None and b.get("type") == "tool_result" and b.get("tool_use_id") in pr_create_ids:
+                        url = re.search(r"/pull/(\d+)", json.dumps(b.get("content")))
+                        pr_created = int(url.group(1)) if url else None
+            if rec.get("type") != "assistant":
+                continue
+            verdict = parse_verdict(text) or verdict
+            for b in blocks:
+                if b.get("type") == "tool_use" and "gh pr create" in json.dumps(b.get("input")):
+                    pr_create_ids.add(b.get("id"))
             usage = msg.get("usage")
             if isinstance(usage, dict):
                 calls[msg.get("id") or rec.get("uuid") or len(calls)] = usage
@@ -91,6 +142,10 @@ def load_usage(path: str) -> dict:
         avg_ctx=ctx_total / len(calls) if calls else 0.0,
         first=first,
         last=last,
+        times=sorted(times),
+        compactions=compactions,
+        pr_created=pr_created,
+        verdict=verdict,
     )
 
 
@@ -126,8 +181,58 @@ def _subagents(session_path):
                 meta = json.load(fh)
         except (OSError, ValueError):
             pass
-        out.append((meta.get("description", "") if isinstance(meta, dict) else "", load_usage(jp)))
+        meta = meta if isinstance(meta, dict) else {}
+        agent_type = str(meta.get("agentType") or "agent").split(":")[-1]
+        out.append((meta.get("description", ""), agent_type, load_usage(jp)))
     return out
+
+
+def _print_time(pm, subs):
+    agents = [iv for _, _, u in subs for iv in active_intervals(u["times"])]
+    everyone = agents + active_intervals(pm["times"])
+    stamps = pm["times"] + [t for _, _, u in subs for t in u["times"]]
+    span = max(stamps) - min(stamps) if stamps else 0.0
+    active = union_seconds(everyone)
+    print(f"time: active {active / 3600:.1f}h | idle {max(0.0, span - active) / 3600:.1f}h "
+          f"| PM alone {(active - union_seconds(agents)) / 3600:.1f}h")
+
+
+def _print_compactions(pm, subs):
+    counts = defaultdict(int)
+    counts["pm"] = pm["compactions"]
+    for _, agent_type, u in subs:
+        counts[agent_type] += u["compactions"]
+    print("compactions: " + (", ".join(f"{k} {n}" for k, n in sorted(counts.items()) if n) or "none"))
+
+
+def _print_per_pr(subs):
+    parsed = [(parse_description(desc), u) for desc, _, u in subs]
+    issue_to_pr = {num: u["pr_created"] for (stage, num, _, _), u in parsed
+                   if stage == "implement" and num is not None and u["pr_created"]}
+    prs = defaultdict(lambda: {"iv": [], "rounds": 0, "address": 0, "r1": None})
+    for (stage, num, rnd, org), u in parsed:
+        pr = u["pr_created"] or (issue_to_pr.get(num, num) if stage in ("memo", "implement", "design") else num)
+        if pr is None:
+            continue
+        row = prs[pr]
+        row["iv"] += active_intervals(u["times"])
+        if stage in REVIEW_STAGES:
+            row["rounds"] = max(row["rounds"], rnd or 1)
+        if stage == "address" and org.lower() != "update":
+            row["address"] += 1
+        if stage == "review" and (rnd or 1) == 1 and u["verdict"]:
+            row["r1"] = [a + b for a, b in zip(row["r1"] or (0, 0, 0, 0), u["verdict"])]
+    print("per PR: own busy, rounds, address, round-1 verdicts (b/M/m/n)")
+    busy = []
+    for pr in sorted(n for n, row in prs.items() if row["rounds"]):
+        row = prs[pr]
+        busy.append(union_seconds(row["iv"]) / 3600)
+        r1 = "/".join(map(str, row["r1"])) if row["r1"] else "-"
+        print(f"#{pr:<5} {busy[-1]:>4.1f}h  rounds {row['rounds']}  address {row['address']}  r1 {r1}")
+    if busy:
+        print(f"per-PR own busy: median {statistics.median(busy):.1f}h mean {statistics.mean(busy):.1f}h over {len(busy)} PRs")
+    else:
+        print("per-PR own busy: none")
 
 
 def main(argv: list[str]) -> int:
@@ -148,32 +253,38 @@ def main(argv: list[str]) -> int:
         print(f"error: cannot read {path}: {exc}", file=sys.stderr)
         return 2
 
-    total = pm["cost"] + sum(u["cost"] for _, u in subs) or 1.0
+    total = pm["cost"] + sum(u["cost"] for _, _, u in subs) or 1.0
     wall = (pm["last"] - pm["first"]).total_seconds() / 3600 if pm["first"] and pm["last"] else 0.0
     print(f"pm-loop cost report: {path}")
     print(f"wall {wall:.1f}h | PM calls {pm['calls']} | PM share {pm['cost'] / total * 100:.0f}% "
           f"| subagents {len(subs)} | total {total / 1e6:.2f}M units")
 
-    rows = defaultdict(lambda: {"n": 0, "cost": 0.0, "ctx": 0.0, "calls": 0})
+    _print_time(pm, subs)
+    _print_compactions(pm, subs)
+
+    rows = defaultdict(lambda: {"n": 0, "cost": 0.0, "ctx": 0.0, "calls": 0, "iv": []})
     rounds = defaultdict(lambda: defaultdict(int))
-    for desc, u in subs:
+    for desc, _, u in subs:
         stage, num, rnd, org = parse_description(desc)
         row = rows[(stage, org)]
         row["n"] += 1
         row["cost"] += u["cost"]
         row["ctx"] += u["avg_ctx"] * u["calls"]
         row["calls"] += u["calls"]
+        row["iv"] += active_intervals(u["times"])
         if stage in REVIEW_STAGES and num is not None:
             rounds[num][rnd or 1] += 1
 
-    print(f"{'stage':<12}{'org/lens':<12}{'n':>3}  share  avg-ctx")
+    print(f"{'stage':<12}{'org/lens':<12}{'n':>3}  share  avg-ctx   wall")
     for (stage, org), row in sorted(rows.items(), key=lambda kv: -kv[1]["cost"]):
         avg_ctx = row["ctx"] / row["calls"] if row["calls"] else 0.0
-        print(f"{stage:<12}{org[:11]:<12}{row['n']:>3}  {row['cost'] / total * 100:>4.0f}%  {avg_ctx / 1000:>5.0f}k")
+        print(f"{stage:<12}{org[:11]:<12}{row['n']:>3}  {row['cost'] / total * 100:>4.0f}%  {avg_ctx / 1000:>5.0f}k  "
+              f"{union_seconds(row['iv']) / 3600:>5.1f}h")
     print("per item: review dispatches by round")
     for num in sorted(rounds):
         cells = " ".join(f"r{k}:{v}" for k, v in sorted(rounds[num].items()))
         print(f"#{str(num):<5} {cells}")
+    _print_per_pr(subs)
     return 0
 
 

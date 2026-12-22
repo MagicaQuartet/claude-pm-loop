@@ -135,6 +135,21 @@ python3 <plugin-dir>/scripts/cost-report.py              # this repo's latest /p
 python3 <plugin-dir>/scripts/cost-report.py <session-id> # a specific session
 ```
 
+It also shows where the time went:
+
+- **`time:`** — active versus idle wall time; a silence longer than 10 minutes
+  counts as idle. "PM alone" is time the PM worked with no subagent running.
+- **`compactions:`** — how often each agent type ran out of context and was
+  auto-compacted.
+- **`wall`** — per stage × org, the wall time during which at least one of the
+  row's agents was working.
+- **`per PR:`** — each reviewed PR's own busy time (its agents only; the PM is
+  excluded and other PRs' agents don't count, so running issues in parallel
+  can't flatter it), its review rounds, and its address rounds.
+- **`r1`** — round-1 findings as blocker/major/minor/nit, summed across
+  reviewers without de-duplication. Informational only; it needs the verdict
+  line reviewers write since v0.4.
+
 Units are input-token equivalents under relative price weights (cache read
 0.1×, cache write 1.25×, output 5×), not dollars. The script reads only the
 local transcripts under `~/.claude/projects/`; their format is Claude

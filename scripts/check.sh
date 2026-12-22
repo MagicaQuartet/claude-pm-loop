@@ -264,6 +264,20 @@ if [ -f "$cr" ]; then
   mkagent b pm-loop:implementer 'implement #59'
   mkagent c pm-loop:pr-reviewer 'Code review PR 9'
   mkagent d pm-loop:pr-reviewer 'triage proposals'
+  # v0.5 metrics fixture: an implementer opens PR #70 and compacts once; a round-1 reviewer with a verdict; an address round; a memo
+  U='"usage":{"input_tokens":1000,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":0}'
+  cat > "$proj/s1/subagents/agent-b.jsonl" <<EOF
+{"type":"assistant","timestamp":"2026-01-01T00:30:00Z","message":{"id":"xb1",$U,"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"gh pr create --fill"}}]}}
+{"type":"user","timestamp":"2026-01-01T00:31:00Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"https://github.com/o/r/pull/70"}]}}
+{"type":"user","timestamp":"2026-01-01T00:32:00Z","message":{"role":"user","content":"This session is being continued from a previous conversation that ran out of context. Summary follows."}}
+{"type":"assistant","timestamp":"2026-01-01T00:40:00Z","message":{"id":"xb2",$U,"content":[]}}
+EOF
+  mkagent e pm-loop:pr-reviewer 'review #70 r1 code lens 1'
+  cat > "$proj/s1/subagents/agent-e.jsonl" <<EOF
+{"type":"assistant","timestamp":"2026-01-01T00:45:00Z","message":{"id":"xe",$U,"content":[{"type":"text","text":"**Verdict:** changes-requested (2): 0 blocker, 2 major, 0 minor, 0 nit"}]}}
+EOF
+  mkagent f pm-loop:implementer 'address #70 r1'
+  mkagent g pm-loop:pr-reviewer 'memo #59'
   touch -t 202001010000 "$proj/s1.jsonl"
   { printf '%s\n' '{"type":"user","timestamp":"2026-01-02T00:00:00Z","message":{"role":"user","content":"<command-name>/pm-loop:pm-loop-init</command-name>"}}'
     asst 2026-01-02T00:01:00Z i1; } > "$proj/s0.jsonl"   # newer, init-only: must not be picked
@@ -275,9 +289,15 @@ if [ -f "$cr" ]; then
   echo "$out" | grep -qE '^#64 +r2:1' || { echo "FAIL: cost-report missed the per-item round count"; fail=1; }
   echo "$out" | grep -qE '^other ' || { echo "FAIL: cost-report did not bucket a free-form description as other"; fail=1; }
   echo "$out" | grep -qE '^triage +proposals +1 ' || { echo "FAIL: cost-report did not parse a triage dispatch without #<n>"; fail=1; }
+  echo "$out" | grep -qE '^time: active 0\.2h [|] idle 0\.8h [|] PM alone 0\.0h$' || { echo "FAIL: cost-report time split wrong"; fail=1; }
+  echo "$out" | grep -qE '^compactions: implementer 1$' || { echo "FAIL: cost-report did not count the compaction"; fail=1; }
+  echo "$out" | grep -qE '^memo +- +1 ' || { echo "FAIL: cost-report did not parse a memo dispatch"; fail=1; }
+  echo "$out" | grep -qE '^#70 +0\.2h +rounds 1 +address 1 +r1 0/2/0/0$' || { echo "FAIL: cost-report per-PR line for #70 wrong"; fail=1; }
+  echo "$out" | grep -qE '^#64 +0\.0h +rounds 2 +address 0 +r1 -$' || { echo "FAIL: cost-report per-PR line for #64 wrong"; fail=1; }
+  echo "$out" | grep -qE '^per-PR own busy: median 0\.1h mean 0\.1h over 2 PRs$' || { echo "FAIL: cost-report per-PR summary wrong"; fail=1; }
   mkdir -p "$fx/projects/-pm-only"; cp "$proj/s1.jsonl" "$fx/projects/-pm-only/s2.jsonl"
   out=$(python3 "$cr" "$fx/projects/-pm-only/s2.jsonl" 2>&1); rc=$?
-  { [ "$rc" -eq 0 ] && echo "$out" | grep -qF 'subagents 0'; } || { echo "FAIL: cost-report broke on a PM-only session"; fail=1; }
+  { [ "$rc" -eq 0 ] && echo "$out" | grep -qF 'subagents 0' && echo "$out" | grep -qF 'per-PR own busy: none'; } || { echo "FAIL: cost-report broke on a PM-only session"; fail=1; }
   python3 "$cr" "$fx/nope.jsonl" >/dev/null 2>&1; [ $? -eq 2 ] || { echo "FAIL: cost-report did not exit 2 on a missing session"; fail=1; }
   rm -rf "$fx"
 else
