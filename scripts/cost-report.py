@@ -194,7 +194,13 @@ def _subagents(session_path):
 
 def _rereviews_off_by_one(parsed) -> set:
     """PRs whose re-reviews carry the address round's number (r1) instead of their own (r2)."""
-    return {num for stage, num, rnd, _ in parsed if stage == "rereview" and (rnd or 1) == 1}
+    return {num for stage, num, rnd, org in parsed
+            if stage == "rereview" and (rnd or 1) == 1 and not _is_base_update(org)}
+
+
+def _is_base_update(org) -> bool:
+    """`address #<pr> update` / `rereview #<pr> update <org>`: merging the base in is not a round."""
+    return org.lower().split()[:1] == ["update"]
 
 
 def _review_round(stage, num, rnd, off_by_one) -> int:
@@ -211,7 +217,10 @@ def _print_time(pm, subs):
     stamps = pm_times + [t for times in sub_times for t in times]
     span = max(stamps) - min(stamps) if stamps else 0.0
     active = union_seconds(everyone)
-    print(f"time: active {active / 3600:.1f}h | idle {max(0.0, span - active) / 3600:.1f}h "
+    # idle while a dispatched agent hadn't finished: usually the computer slept, not a human being waited for
+    in_flight = [(times[0], times[-1]) for times in sub_times if times]
+    mid_task = union_seconds(everyone + in_flight) - active
+    print(f"time: active {active / 3600:.1f}h | idle {max(0.0, span - active) / 3600:.1f}h (mid-task {mid_task / 3600:.1f}h) "
           f"| PM alone {(active - union_seconds(agents)) / 3600:.1f}h")
 
 
@@ -235,9 +244,9 @@ def _print_per_pr(subs):
             continue
         row = prs[pr]
         row["iv"] += active_intervals(u["times"])
-        if stage in REVIEW_STAGES:
+        if stage in REVIEW_STAGES and not _is_base_update(org):
             row["rounds"] = max(row["rounds"], _review_round(stage, num, rnd, off_by_one))
-        if stage == "address" and org.lower() != "update":
+        if stage == "address" and not _is_base_update(org):
             row["address"] += 1
         if stage == "review" and (rnd or 1) == 1 and u["verdict"]:
             row["r1"] = [a + b for a, b in zip(row["r1"] or (0, 0, 0, 0), u["verdict"])]
@@ -294,7 +303,8 @@ def main(argv: list[str]) -> int:
         row["calls"] += u["calls"]
         row["iv"] += active_intervals(u["times"])
         if stage in REVIEW_STAGES and num is not None:
-            rounds[num][_review_round(stage, num, rnd, off_by_one)] += 1
+            key = "update" if _is_base_update(org) else f"r{_review_round(stage, num, rnd, off_by_one)}"
+            rounds[num][key] += 1
 
     print(f"{'stage':<12}{'org/lens':<12}{'n':>3}  share  avg-ctx   wall")
     for (stage, org), row in sorted(rows.items(), key=lambda kv: -kv[1]["cost"]):
@@ -303,7 +313,7 @@ def main(argv: list[str]) -> int:
               f"{union_seconds(row['iv']) / 3600:>5.1f}h")
     print("per item: review dispatches by round")
     for num in sorted(rounds):
-        cells = " ".join(f"r{k}:{v}" for k, v in sorted(rounds[num].items()))
+        cells = " ".join(f"{k}:{v}" for k, v in sorted(rounds[num].items()))
         print(f"#{str(num):<5} {cells}")
     _print_per_pr(subs)
     return 0

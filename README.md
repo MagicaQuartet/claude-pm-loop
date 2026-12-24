@@ -140,6 +140,9 @@ It also shows where the time went:
 - **`time:`** — active versus idle wall time, counted from the `/pm-loop`
   command; a silence longer than 10 minutes counts as idle. "PM alone" is
   time the PM worked with no subagent running.
+  "mid-task" is idle time while a dispatched agent hadn't finished, which
+  usually means the computer slept. On a laptop, keep it plugged in with the
+  lid open for long runs (on macOS, also run `caffeinate -is`).
 - **`compactions:`** — how often each agent type ran out of context and was
   auto-compacted.
 - **`wall`** — per stage × org, the wall time during which at least one of the
@@ -225,6 +228,9 @@ change is required. What an existing consumer will notice:
 - **PRs are brought up to date before merge:** if the base branch moved, the
   loop merges it in and re-runs the quality gate. Your go still holds if that
   was conflict-free; otherwise the loop asks again.
+- **Sharper memos (v0.5.1):** every check in a risk memo names a test that goes
+  through the real call site, and the memo accounts for the findings your
+  project keeps repeating.
 - **New `cost-report.py` lines:** see [Measuring a run](#measuring-a-run).
 
 ## Design docs

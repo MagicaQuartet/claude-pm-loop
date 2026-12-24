@@ -212,6 +212,12 @@ grep -qF 'memo-missed' commands/pm-loop.md || { echo "FAIL: pm-loop.md does not 
 grep -qF 'never passes the memo' commands/pm-loop.md || { echo "FAIL: pm-loop.md does not isolate the memo from review dispatches"; fail=1; }
 grep -qF 'never in the PR body' agents/implementer.md || { echo "FAIL: implementer may leak the memo checklist into the PR"; fail=1; }
 grep -qE 'stage ∈ \{[^}]*`memo`' commands/pm-loop.md || { echo "FAIL: dispatch grammar lacks the memo stage"; fail=1; }
+grep -qF -- '— test: ' agents/pr-reviewer.md || { echo "FAIL: memo checks do not each name a test"; fail=1; }
+grep -qF 'Repeat findings:' agents/pr-reviewer.md || { echo "FAIL: memo does not account for the project's repeat findings"; fail=1; }
+grep -qF 'through the real call site' agents/pr-reviewer.md || { echo "FAIL: memo tests may stop at a helper"; fail=1; }
+if grep -qF 'Tests to include' agents/pr-reviewer.md; then echo "FAIL: memo still lists tests apart from its checks"; fail=1; fi
+grep -qF 'R1: handled (<file:line>; test: <name>)' agents/implementer.md || { echo "FAIL: implementer does not name the test per memo check"; fail=1; }
+grep -qF 'rereview #<pr> update' commands/pm-loop.md || { echo "FAIL: grammar has no label for a base update's re-review"; fail=1; }
 
 # 5r. Minor/nit-only results run no address round; run knowledge
 grep -qF '**No round for minor/nit-only results:**' commands/pm-loop.md || { echo "FAIL: pm-loop.md missing the minor/nit-only rule"; fail=1; }
@@ -340,6 +346,9 @@ EOF
   mkagent f pm-loop:implementer 'address #70 r1'
   mkagent g pm-loop:pr-reviewer 'memo #59'
   mkagent i pm-loop:pr-reviewer 'rereview #70 r1 code'   # mislabeled with the address round's number: still round 2
+  mkagent j pm-loop:pr-reviewer 'rereview #70 update code'   # a base update's re-review is not a round
+  mkagent k pm-loop:implementer 'implement #61'   # silent for 20 minutes mid-task (e.g. the computer slept)
+  { asst 2026-01-01T00:05:00Z k1; asst 2026-01-01T00:25:00Z k2; } > "$proj/s1/subagents/agent-k.jsonl"
   touch -t 202001010000 "$proj/s1.jsonl"
   { printf '%s\n' '{"type":"user","timestamp":"2026-01-02T00:00:00Z","message":{"role":"user","content":"<command-name>/pm-loop:pm-loop-init</command-name>"}}'
     asst 2026-01-02T00:01:00Z i1; } > "$proj/s0.jsonl"   # newer, init-only: must not be picked
@@ -352,8 +361,8 @@ EOF
   echo "$out" | grep -qE '^other ' || { echo "FAIL: cost-report did not bucket a free-form description as other"; fail=1; }
   echo "$out" | grep -qE '^triage +proposals +1 ' || { echo "FAIL: cost-report did not parse a triage dispatch without #<n>"; fail=1; }
   echo "$out" | grep -qE '^wall 1\.0h ' || { echo "FAIL: cost-report wall time does not start at the /pm-loop command"; fail=1; }
-  echo "$out" | grep -qE '^#70 +r1:2 r2:1$' || { echo "FAIL: cost-report counts a re-review as round 1"; fail=1; }
-  echo "$out" | grep -qE '^time: active 0\.2h [|] idle 0\.8h [|] PM alone 0\.0h$' || { echo "FAIL: cost-report time split wrong"; fail=1; }
+  echo "$out" | grep -qE '^#70 +r1:2 r2:1 update:1$' || { echo "FAIL: cost-report counts a re-review as round 1"; fail=1; }
+  echo "$out" | grep -qE '^time: active 0\.2h [|] idle 0\.8h \(mid-task 0\.3h\) [|] PM alone 0\.0h$' || { echo "FAIL: cost-report time split wrong"; fail=1; }
   echo "$out" | grep -qE '^compactions: implementer 1$' || { echo "FAIL: cost-report did not count the compaction"; fail=1; }
   echo "$out" | grep -qE '^memo +- +1 ' || { echo "FAIL: cost-report did not parse a memo dispatch"; fail=1; }
   echo "$out" | grep -qE '^#70 +0\.2h +rounds 2 +address 1 +r1 1/2/1/0$' || { echo "FAIL: cost-report per-PR line for #70 wrong"; fail=1; }

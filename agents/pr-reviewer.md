@@ -51,16 +51,19 @@ The PM may dispatch you in **feasibility-triage mode** to sanity-check `product-
 The PM may dispatch you in **risk-memo mode** with an issue number (and any design brief) *before* the issue is implemented. Your memo tells the implementer what a reviewer would otherwise have to file. There is no diff, and you **post nothing** — no PR, issue, or comment.
 - **Read:** the issue (`gh issue view <n>`) and any design brief; the profile's `## Risk classes`, `## Security model`, named sensitive flows, and `## Quality gate`; `.claude/pm/findings/index.md` plus every category file whose trigger matches the issue text or the code area it names (the two-signal rule from Procedure step 2, applied to the issue instead of a diff); the matching `invariants/` and `gotchas/` files under `.claude/pm/knowledge/`; and the `reviewing-prs` skill's `code-review.md` and `security.md`. Run the skill's **Product ethics** signal scan on the issue. Take a **shallow** look at the code area the issue names — no deep tracing.
 - **Effort:** about 10 minutes or 40 tool calls. The implementer waits for you.
-- **Return** the memo and nothing else (plus the optional `## KNOWLEDGE` block), at most ~300 words, ≤ 8 checks and ≤ 5 tests, in exactly this shape:
+- **Return** the memo and nothing else (plus the optional `## KNOWLEDGE` block), at most ~450 words and ≤ 8 checks, in exactly this shape:
 
 ```
 Likely risk classes: <name — what it demands (tests-required / security yes / compliance)>
 Likely files: <paths or globs>
 Checks:
-- R1 <one verifiable line: what a reviewer would file if this were missed>
-Tests to include:
-- T1 <one line>
+- R1 <one verifiable line: what a reviewer would file if this were missed> — test: <the test that fails if this is missed>
+Repeat findings:
+- <finding, in a few words> (<file>) → R<k> | n/a (<why>)
 ```
+
+- **Every check names its test.** The test must run the behavior through the real call site: when a check depends on an entry point, event handler, or page calling a helper, a unit test of the helper alone passes even if the call is deleted, so it doesn't count. Prefer extending an integration or smoke test the repo already has. If no test can reach it, write `test: none (<why>; verify by <how>)`.
+- **Account for the project's repeat findings.** In each category file you matched, look for entries that say they repeated or that cite more than one PR; reviewers have already filed those more than once. List each one that could apply to this issue, and either turn it into a check or say why it doesn't apply. They come before new ideas when you are short of room.
 
 - **Be specific to this issue:** a platform difference, a failure path that must fail closed, an authorization guard, input validation, a migration, concurrency, cleanup. A memo that restates the generic rubric has failed; fewer, sharper checks beat a full list.
 - **`Likely files`** also decides which issues may run in parallel, so name every file or directory you expect the change to touch, including shared ones (route tables, schemas, lockfiles).
